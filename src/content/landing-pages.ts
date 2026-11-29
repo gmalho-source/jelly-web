@@ -68,7 +68,7 @@ export const LANDING_PAGES: LandingPage[] = [
     eyebrow: "Agência de marketing digital · Lisboa",
     titulo: "A agência de marketing digital que liga estratégia a resultados.",
     subtitulo:
-      "Há {anos} anos que ajudamos empresas a crescer no digital. Estratégia, redes sociais, SEO, conteúdo e anúncios numa só equipa, com um número a atingir desde o primeiro dia.",
+      "Estratégia, redes sociais, SEO, conteúdo e anúncios numa só equipa, com um número a atingir desde o primeiro dia.",
     pontos: [
       "Estratégia de marketing digital com objetivos e métricas definidos à partida",
       "Redes sociais, SEO, conteúdo e anúncios geridos pela mesma equipa",
