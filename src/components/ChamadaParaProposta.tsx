@@ -4,6 +4,21 @@ import { useEffect, useState, type ReactNode } from "react";
 import { pushEvent } from "@/lib/gtm";
 
 /**
+ * Leva a página até ao formulário a deslizar, em vez do salto seco da âncora:
+ * quem carrega vê de onde vem e para onde vai. Quem pediu menos movimento
+ * salta, como antes. O endereço fica com `#proposta`, para o botão de voltar
+ * e para quem copiar a ligação.
+ */
+function vaiAoFormulario(evento: React.MouseEvent<HTMLAnchorElement>) {
+  const formulario = document.getElementById("proposta");
+  if (!formulario) return;
+  evento.preventDefault();
+  const calmo = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  formulario.scrollIntoView({ behavior: calmo ? "auto" : "smooth", block: "start" });
+  history.replaceState(null, "", "#proposta");
+}
+
+/**
  * Um botão das landing pages que leva ao formulário (`#proposta`), com o
  * clique contado no GTM como `cta_click` e o sítio da página de onde partiu.
  * Não é conversão: é o que mostra que apelos à ação puxam pelo formulário.
@@ -21,7 +36,10 @@ export function ChamadaParaProposta({
     <a
       href="#proposta"
       className={className}
-      onClick={() => pushEvent("cta_click", { cta_posicao: posicao, pagina: location.pathname })}
+      onClick={(evento) => {
+        pushEvent("cta_click", { cta_posicao: posicao, pagina: location.pathname });
+        vaiAoFormulario(evento);
+      }}
     >
       {children}
     </a>
@@ -31,8 +49,9 @@ export function ChamadaParaProposta({
 /**
  * A cápsula que flutua ao centro, no fundo do ecrã, e leva ao formulário.
  *
- * Só aparece quando o formulário está fora do ecrã: com ele à vista seria um
- * botão a apontar para o que já se está a ver. Quem o vê, vê-o a meio da
+ * Só aparece depois de se passar pelo formulário, quando ele ficou acima do
+ * ecrã: com ele à vista seria um botão a apontar para o que já se está a ver,
+ * e antes dele apontava para o que vem a seguir de qualquer maneira. Quem o vê, vê-o a meio da
  * página, quando a decisão de pedir pode chegar a qualquer momento.
  *
  * No telemóvel fica acima da zona segura do ecrã (`safe-area-inset-bottom`,
@@ -49,7 +68,13 @@ export function BotaoFlutuanteDaProposta() {
   useEffect(() => {
     const formulario = document.getElementById("proposta");
     if (!formulario) return;
-    const observador = new IntersectionObserver(([entrada]) => setVisivel(!entrada.isIntersecting), { threshold: 0 });
+    // Só depois do formulário: fora do ecrã e acima dele. Antes de lá chegar
+    // (no telemóvel, o formulário vem depois do texto de abertura) o botão
+    // apontava para baixo, para o que a pessoa já ia ver a seguir.
+    const observador = new IntersectionObserver(
+      ([entrada]) => setVisivel(!entrada.isIntersecting && entrada.boundingClientRect.top < 0),
+      { threshold: 0 },
+    );
     observador.observe(formulario);
     return () => observador.disconnect();
   }, []);
