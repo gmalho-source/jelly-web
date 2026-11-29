@@ -46,6 +46,11 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const FALTA_O_PEDIDO = { pt: "Escolha o que procura.", en: "Choose what you are looking for." };
 
+const NEWSLETTER = {
+  pt: "Quero receber novidades e conteúdos da Jelly por email. Pode sair a qualquer momento.",
+  en: "I'd like to receive news and content from Jelly by email. You can unsubscribe at any time.",
+};
+
 export function ContactForm({ copy }: { copy: Copy }) {
   const locale = useLocale() as Locale;
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error" | "grande">("idle");
@@ -147,7 +152,7 @@ export function ContactForm({ copy }: { copy: Copy }) {
       // Para o GTM: `form_submit` é a conversão das campanhas, e só conta
       // quando `tipo_pedido` é «proposta» (o filtro está no acionador).
       // `form_submit_success` fica pelos acionadores que já o usavam.
-      const medida = { form_name: "contacto", tipo_pedido: pedido, conversao_valida: pedido === "proposta" };
+      const medida = { form_name: "contacto", tipo_pedido: pedido, conversao_valida: pedido === "proposta", newsletter: data.get("newsletter") === "sim" };
       pushEvent("form_submit", medida);
       pushEvent("form_submit_success", medida);
     } catch {
@@ -341,6 +346,13 @@ export function ContactForm({ copy }: { copy: Copy }) {
         />
         <span className="text-xs text-fg-soft">{copy.briefHint}</span>
       </div>
+      {/* A newsletter: opcional e desmarcada, à parte do pedido. Quem a marca
+          recebe um email para confirmar antes de entrar na lista do Brevo (a
+          mesma carta da página de subscrição). */}
+      <label className="flex cursor-pointer items-start gap-3 text-sm leading-snug text-fg-soft">
+        <input type="checkbox" name="newsletter" value="sim" className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-red)]" />
+        <span>{NEWSLETTER[locale]}</span>
+      </label>
       {/* A pastilha da casa, e não o botão vermelho de cantos redondos que veio
           do site antigo. Esta página é tinta, por isso leva a pílula de papel —
           a que acende a vermelho ao passar o rato. */}
