@@ -60,6 +60,27 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: L
   };
 }
 
+/**
+ * Um título de secção. Por omissão parte as linhas pela largura (até 24
+ * letras por linha); se o texto trouxer `\n`, parte aí e só aí — é quem
+ * escreve que sabe onde a frase respira («…em vendas, / não em gostos.»).
+ * No telemóvel, uma linha que não caiba continua a partir sozinha.
+ */
+function Titulo({ texto }: { texto: string }) {
+  const linhas = texto.split("\n");
+  if (linhas.length === 1) return <h2 className="mt-4 max-w-[24ch] text-chapter">{texto}</h2>;
+  return (
+    <h2 className="mt-4 text-chapter">
+      {linhas.map((linha, indice) => (
+        <span key={indice} className="sm:block">
+          {linha}
+          {indice < linhas.length - 1 ? " " : null}
+        </span>
+      ))}
+    </h2>
+  );
+}
+
 export default async function LandingPagePage({ params }: { params: Promise<{ locale: Locale; slug: string }> }) {
   const { locale, slug } = await params;
   const pagina = landingPage(slug);
@@ -209,7 +230,7 @@ export default async function LandingPagePage({ params }: { params: Promise<{ lo
       <section className="surface-paper py-20 lg:py-28">
         <div className="mx-auto max-w-[1320px] px-5 sm:px-8">
           <span className="eyebrow">{pagina.dores.eyebrow}</span>
-          <h2 className="mt-4 max-w-[24ch] text-chapter">{pagina.dores.titulo}</h2>
+          <Titulo texto={pagina.dores.titulo} />
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {pagina.dores.cartoes.map((cartao) => (
               <article key={cartao.titulo} className="entra rounded-[16px] border border-line bg-white p-6">

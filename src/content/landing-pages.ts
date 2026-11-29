@@ -75,7 +75,8 @@ export const LANDING_PAGES: LandingPage[] = [
     ],
     dores: {
       eyebrow: "Porque a Jelly",
-      titulo: "Marketing que se mede em vendas, não em gostos.",
+      // O `\n` é onde a linha parte no ecrã largo (ver Titulo, na página).
+      titulo: "Marketing que se mede em vendas,\nnão em gostos.",
       cartoes: [
         {
           titulo: "Uma equipa, não cinco fornecedores",
