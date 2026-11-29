@@ -282,7 +282,14 @@ export const LANDING_PAGES: LandingPage[] = [
       interesses: ["Google Ads", "Meta Ads (Facebook e Instagram)", "LinkedIn Ads", "TikTok Ads", "YouTube", "Tracking e conversões", "Landing pages", "Website"],
       orcamento: {
         rotulo: "Investimento mensal previsto em anúncios",
-        opcoes: ["Até 1.000 € / mês", "1.000 € a 3.000 € / mês", "3.000 € a 10.000 € / mês", "Mais de 10.000 € / mês", ORCAMENTO_DESCONHECIDO],
+        opcoes: [
+          "1.000 € a 2.500 € / mês",
+          "2.500 € a 5.000 € / mês",
+          "5.000 € a 10.000 € / mês",
+          "10.000 € a 20.000 € / mês",
+          "Mais de 20.000 € / mês",
+          ORCAMENTO_DESCONHECIDO,
+        ],
       },
     },
   },
