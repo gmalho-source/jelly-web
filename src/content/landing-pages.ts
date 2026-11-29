@@ -164,7 +164,7 @@ export const LANDING_PAGES: LandingPage[] = [
     },
     formularioCopy: {
       titulo: "Peça uma proposta",
-      subtitulo: "Leva dois minutos. Respondemos com uma primeira leitura do seu caso.",
+      subtitulo: "Respondemos com uma primeira leitura do seu caso.",
       interesses: ["Estratégia", "Redes sociais", "Visibilidade IA (GEO/SEO)", "Anúncios online", "Conteúdo e vídeo", "Branding", "Website", "Automação e CRM"],
       orcamento: {
         rotulo: "Orçamento mensal previsto",
@@ -278,7 +278,7 @@ export const LANDING_PAGES: LandingPage[] = [
     },
     formularioCopy: {
       titulo: "Peça uma proposta",
-      subtitulo: "Leva dois minutos. Se já investe em anúncios, diga-nos em que canais.",
+      subtitulo: "Se já investe em anúncios, diga-nos em que canais.",
       interesses: ["Google Ads", "Meta Ads (Facebook e Instagram)", "LinkedIn Ads", "TikTok Ads", "YouTube", "Tracking e conversões", "Landing pages", "Website"],
       orcamento: {
         rotulo: "Investimento mensal previsto em anúncios",
@@ -382,7 +382,7 @@ export const LANDING_PAGES: LandingPage[] = [
     },
     formularioCopy: {
       titulo: "Peça uma proposta",
-      subtitulo: "Leva dois minutos. Diga-nos o processo que quer pôr a trabalhar com IA.",
+      subtitulo: "Diga-nos o processo que quer pôr a trabalhar com IA.",
       interesses: ["Agente de IA para leads", "Atendimento ao cliente", "Integração CRM e automação", "IA no marketing e conteúdos", "Website", "Consultoria de IA"],
       orcamento: {
         rotulo: "Orçamento previsto para o projeto",
