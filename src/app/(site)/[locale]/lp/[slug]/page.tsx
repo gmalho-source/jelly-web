@@ -189,7 +189,7 @@ export default async function LandingPagePage({ params }: { params: Promise<{ lo
           Em papel e não em tinta: quase todos os logos são desenhados para
           fundo claro, e sobre a tinta os escuros desapareciam. Clareá-los
           (inverter) estragava os que trazem cor e fundo próprios. */}
-      <section className="surface-paper py-10">
+      <section className="surface-paper border-b border-line py-10">
         <div className="mx-auto max-w-[1320px] px-5 sm:px-8">
           <FaixaDeParceiros eyebrow="Confiaram-nos a marca" logos={semLigacao(clientes)} />
           {pagina.parceiros && parceiros.length ? <FaixaDeParceiros eyebrow={pagina.parceiros.eyebrow} logos={semLigacao(parceiros)} /> : null}
