@@ -40,6 +40,7 @@ const ERROS = {
  * Para o GTM, cada passo é um evento, sempre com `form_name` (a página) e
  * `tipo_pedido`:
  * — `form_start`, na primeira vez que alguém entra num campo;
+ * — `form_step` com `passo: 2`, quando se passa dos contactos ao projeto;
  * — `form_submit` (e `form_submit_success`, o nome antigo) quando o pedido
  *   chega ao servidor; aqui `tipo_pedido` é sempre «proposta» e
  *   `conversao_valida` sempre verdadeiro, para o filtro do GTM servir as duas
@@ -70,6 +71,16 @@ export function FormularioDeProposta({
   const forma = useRef<HTMLFormElement>(null);
   const aviso = useRef<HTMLDivElement>(null);
   const comecou = useRef(false);
+  const caixa = useRef<HTMLDivElement>(null);
+  /*
+   * Dois passos. Primeiro quem é e em que podemos ajudar — o que basta para
+   * responder; depois o projeto (orçamento, prazo, objetivo), todo opcional.
+   * Um formulário inteiro de uma vez assusta antes de se começar; partido em
+   * dois, o primeiro passo é curto e quem o acaba já decidiu pedir. Os campos
+   * dos dois passos estão sempre no mesmo <form> (o que não se vê está
+   * escondido, não fora), e o envio leva tudo.
+   */
+  const [passo, setPasso] = useState<1 | 2>(1);
 
   useEffect(() => {
     if (estado === "enviado") aviso.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -79,6 +90,8 @@ export function FormularioDeProposta({
     evento.preventDefault();
     const dados = new FormData(evento.currentTarget);
     const valor = (campo: string) => String(dados.get(campo) ?? "").trim();
+    const leva = (alvo: HTMLElement | null | undefined) =>
+      alvo?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
 
     const falta: Record<string, string> = {};
     if (!valor("name")) falta.name = ERROS.name;
@@ -90,6 +103,7 @@ export function FormularioDeProposta({
 
     if (Object.keys(falta).length) {
       setErros(falta);
+      setPasso(1);
       const primeiro = ["name", "company", "email", "phone"].find((campo) => falta[campo]);
       const alvo = primeiro ? forma.current?.querySelector<HTMLElement>(`[name="${primeiro}"]`) : null;
       alvo?.focus();
@@ -97,6 +111,18 @@ export function FormularioDeProposta({
       return;
     }
     setErros({});
+
+    // No primeiro passo, o botão (e o Enter) avança em vez de enviar.
+    if (passo === 1) {
+      setPasso(2);
+      pushEvent("form_step", { form_name: formulario, passo: 2 });
+      // O topo do formulário à vista: no telemóvel o segundo passo começava
+      // fora do ecrã, por baixo do botão em que se acabou de carregar.
+      requestAnimationFrame(() => {
+        if ((caixa.current?.getBoundingClientRect().top ?? 0) < 0) leva(caixa.current);
+      });
+      return;
+    }
 
     const medida = { form_name: formulario, tipo_pedido: "proposta" };
     dados.set("formulario", formulario);
@@ -153,21 +179,34 @@ export function FormularioDeProposta({
   const opcional = <span className="normal-case tracking-normal text-fg-soft/80"> (opcional)</span>;
 
   return (
-    <div className="surface-ink rounded-[20px] p-5 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.6)] sm:p-7">
+    <div ref={caixa} className="surface-ink scroll-mt-4 rounded-[20px] p-5 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.6)] sm:p-7">
       <p className="font-display text-2xl leading-tight">{titulo}</p>
       <p className="mt-2 text-sm text-fg-soft">{subtitulo}</p>
+
+      {/* Onde se está: dois traços, o do passo atual a vermelho. */}
+      <div className="mt-5 flex items-center gap-3" aria-live="polite">
+        <span aria-hidden="true" className="flex gap-1.5">
+          <span className="h-1 w-8 rounded-full bg-red" />
+          <span className={`h-1 w-8 rounded-full transition-colors duration-300 ${passo === 2 ? "bg-red" : "bg-line"}`} />
+        </span>
+        <span className="text-xs text-fg-soft">
+          Passo {passo} de 2 · {passo === 1 ? "Contactos e serviços" : "O seu projeto (tudo opcional)"}
+        </span>
+      </div>
 
       <form
         ref={forma}
         onSubmit={enviar}
         noValidate
-        className="mt-6 grid gap-4"
+        className="mt-5 grid gap-4"
         onFocus={() => {
           if (comecou.current) return;
           comecou.current = true;
           pushEvent("form_start", { form_name: formulario });
         }}
       >
+        {/* ── Passo 1: contactos e serviços ── */}
+        <div className={passo === 1 ? "grid gap-4" : "hidden"}>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="grid gap-1.5">
             <label htmlFor="lp-name" className={rotuloDe}>Nome</label>
@@ -225,7 +264,10 @@ export function FormularioDeProposta({
             ))}
           </div>
         </fieldset>
+        </div>
 
+        {/* ── Passo 2: o projeto, todo opcional ── */}
+        <div className={passo === 2 ? "grid gap-4" : "hidden"}>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="grid gap-1.5">
             <label htmlFor="lp-budget" className={rotuloDe}>{orcamento.rotulo}</label>
@@ -264,6 +306,7 @@ export function FormularioDeProposta({
           <input type="checkbox" name="newsletter" value="sim" className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-red)]" />
           <span>Quero receber novidades e conteúdos da Jelly por email. Pode sair a qualquer momento.</span>
         </label>
+        </div>
 
         {/* A armadilha para robôs, como no formulário de contactos. */}
         <input type="text" name="empresa_" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute left-[-9999px] h-0 w-0 opacity-0" />
@@ -273,8 +316,13 @@ export function FormularioDeProposta({
           disabled={estado === "a-enviar"}
           className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-full bg-red-texto px-6 py-4 text-sm font-semibold uppercase tracking-[0.08em] text-white transition-colors duration-200 hover:bg-red-deep disabled:opacity-60"
         >
-          {estado === "a-enviar" ? "A enviar…" : "Pedir proposta"} <span aria-hidden="true">→</span>
+          {passo === 1 ? "Continuar" : estado === "a-enviar" ? "A enviar…" : "Pedir proposta"} <span aria-hidden="true">→</span>
         </button>
+        {passo === 2 ? (
+          <button type="button" onClick={() => setPasso(1)} className="-mt-1 justify-self-center text-xs font-semibold uppercase tracking-[0.08em] text-fg-soft hover:text-fg">
+            <span aria-hidden="true">←</span> Voltar aos contactos
+          </button>
+        ) : null}
         {estado === "erro" ? (
           <p className="text-sm text-coral" role="alert">
             Não conseguimos enviar. Tente outra vez, ou escreva para{" "}
