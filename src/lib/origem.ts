@@ -16,6 +16,9 @@ export const CAMPOS_DE_ORIGEM = [
   "utm_term",
   "utm_content",
   "gclid",
+  "gbraid",
+  "wbraid",
+  "fbclid",
   "referrer",
   "landing",
 ] as const;
@@ -24,7 +27,7 @@ export type CampoDeOrigem = (typeof CAMPOS_DE_ORIGEM)[number];
 export type Origem = Partial<Record<CampoDeOrigem, string>>;
 
 /** As UTM e os identificadores de clique que o endereço pode trazer. */
-export const PARAMETROS_DO_ENDERECO = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "gclid"] as const;
+export const PARAMETROS_DO_ENDERECO = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "gclid", "gbraid", "wbraid", "fbclid"] as const;
 
 export const ROTULOS_DA_ORIGEM: Record<CampoDeOrigem, string> = {
   utm_source: "utm_source",
@@ -33,6 +36,9 @@ export const ROTULOS_DA_ORIGEM: Record<CampoDeOrigem, string> = {
   utm_term: "utm_term",
   utm_content: "utm_content",
   gclid: "gclid",
+  gbraid: "gbraid",
+  wbraid: "wbraid",
+  fbclid: "fbclid",
   referrer: "Site de origem",
   landing: "Página de entrada",
 };
@@ -60,7 +66,8 @@ export function origemDoFormulario(dados: FormData): Origem {
  */
 export function fonteDe(origem: Origem): string {
   if (origem.utm_source) return origem.utm_source;
-  if (origem.gclid) return "google (gclid)";
+  if (origem.gclid || origem.gbraid || origem.wbraid) return "google (gclid)";
+  if (origem.fbclid) return "meta (fbclid)";
   if (origem.referrer) {
     try {
       return `${new URL(origem.referrer).hostname.replace(/^www\./, "")} (referrer)`;
@@ -110,14 +117,27 @@ export const NOME_DO_FORMULARIO: Record<Formulario, string> = {
 };
 
 /**
- * A etiqueta do negócio no Pipedrive para os pedidos das landing pages: uma só
- * para as três, porque o que diz é que o lead veio de uma campanha paga. Qual
- * das páginas (e que campanha) está na nota do negócio. A página de contactos
- * não leva etiqueta.
+ * De que plataforma de anúncios veio a visita, quando se consegue saber.
+ *
+ * O Google Ads põe `gclid` no endereço (ou `gbraid`/`wbraid`, em iPhone), e o
+ * Meta põe `fbclid`. Sem esses, conta a `utm_source` das campanhas. O resto
+ * (LinkedIn, TikTok, uma campanha sem marcação) fica por saber.
  */
-const ETIQUETA_DAS_CAMPANHAS = "Origem - Paid Media";
-export const ETIQUETA_NO_PIPEDRIVE: Partial<Record<Formulario, string>> = {
-  "lp-marketing": ETIQUETA_DAS_CAMPANHAS,
-  "lp-paid-media": ETIQUETA_DAS_CAMPANHAS,
-  "lp-ia": ETIQUETA_DAS_CAMPANHAS,
-};
+export function plataformaDeAnuncios(origem: Origem): "Google Ads" | "Meta Ads" | null {
+  const fonte = (origem.utm_source ?? "").toLowerCase();
+  if (origem.gclid || origem.gbraid || origem.wbraid || /google|adwords/.test(fonte)) return "Google Ads";
+  if (origem.fbclid || /facebook|instagram|meta|^fb$|^ig$/.test(fonte)) return "Meta Ads";
+  return null;
+}
+
+/**
+ * A etiqueta do negócio no Pipedrive para os pedidos das landing pages, que só
+ * servem campanhas pagas: «Origem - Google Ads» ou «Origem - Meta Ads» quando
+ * se sabe a plataforma, «Origem - Paid Media» quando não. A página de
+ * contactos não leva etiqueta.
+ */
+export function etiquetaNoPipedrive(formulario: Formulario, origem: Origem): string | undefined {
+  if (formulario === "contacto") return undefined;
+  const plataforma = plataformaDeAnuncios(origem);
+  return plataforma ? `Origem - ${plataforma}` : "Origem - Paid Media";
+}

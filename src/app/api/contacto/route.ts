@@ -11,7 +11,7 @@ import { isValidEmail, normalizeEmail } from "@/lib/billing/auth";
 import { withinRateLimit } from "@/lib/billing/store";
 import { envOr } from "@/lib/env";
 import { pedeSubscricao } from "@/lib/pede-subscricao";
-import { CAMPOS_DE_ORIGEM, ETIQUETA_NO_PIPEDRIVE, NOME_DO_FORMULARIO, PEDIDOS, eFormulario, ePedido, fonteDe, origemDoFormulario, ROTULOS_DA_ORIGEM } from "@/lib/origem";
+import { CAMPOS_DE_ORIGEM, etiquetaNoPipedrive, NOME_DO_FORMULARIO, PEDIDOS, eFormulario, ePedido, fonteDe, origemDoFormulario, ROTULOS_DA_ORIGEM } from "@/lib/origem";
 
 export const runtime = "nodejs";
 
@@ -306,7 +306,7 @@ export async function POST(request: NextRequest) {
         ? { ficheiro: { nome: briefing.nome, bytes: briefing.conteudo, tipo: briefing.tipo ?? "application/pdf" } }
         : {}),
       ...(registoId !== undefined ? { mensagemId: registoId } : {}),
-      ...(ETIQUETA_NO_PIPEDRIVE[formulario] ? { etiqueta: ETIQUETA_NO_PIPEDRIVE[formulario] } : {}),
+      ...(etiquetaNoPipedrive(formulario, origem) ? { etiqueta: etiquetaNoPipedrive(formulario, origem) } : {}),
     });
   });
 
