@@ -43,16 +43,27 @@ import type { LogoOnWall } from "@/content/types";
 const SELO = 1.6;
 const eSelo = (logo: LogoOnWall) => Boolean(logo.width && logo.height && logo.width / logo.height < SELO);
 
-function Marca({ logo, escondida }: { logo: LogoOnWall; escondida: boolean }) {
+/**
+ * Os tamanhos de cada marca. `maior` é o das landing pages das campanhas, uns
+ * 25% acima: lá a faixa é a dos clientes e é prova, não rodapé. Escritos por
+ * inteiro para o Tailwind os encontrar.
+ */
+const TAMANHOS = {
+  normal: { sizes: "140px", selo: "max-h-[72px] max-w-[72px]", tira: "max-h-[26px] max-w-[124px]" },
+  maior: { sizes: "175px", selo: "max-h-[90px] max-w-[90px]", tira: "max-h-[33px] max-w-[155px]" },
+};
+
+function Marca({ logo, escondida, tamanho }: { logo: LogoOnWall; escondida: boolean; tamanho: keyof typeof TAMANHOS }) {
+  const medida = TAMANHOS[tamanho];
   const marca = logo.src ? (
     <Image
       src={logo.src}
       alt={escondida ? "" : logo.name}
       width={240}
       height={96}
-      sizes="140px"
+      sizes={medida.sizes}
       className={`w-auto object-contain opacity-80 transition duration-300 group-hover:opacity-100 group-hover:grayscale-0 ${
-        eSelo(logo) ? "max-h-[72px] max-w-[72px]" : "max-h-[26px] max-w-[124px] grayscale"
+        eSelo(logo) ? medida.selo : `${medida.tira} grayscale`
       }`}
     />
   ) : (
@@ -80,7 +91,7 @@ function Marca({ logo, escondida }: { logo: LogoOnWall; escondida: boolean }) {
   );
 }
 
-export function FaixaDeParceiros({ eyebrow, logos }: { eyebrow: string; logos: LogoOnWall[] }) {
+export function FaixaDeParceiros({ eyebrow, logos, maior = false }: { eyebrow: string; logos: LogoOnWall[]; maior?: boolean }) {
   if (!logos.length) return null;
 
   return (
@@ -95,7 +106,7 @@ export function FaixaDeParceiros({ eyebrow, logos }: { eyebrow: string; logos: L
               className="flex min-w-full shrink-0 items-center justify-around gap-x-10 pr-10"
             >
               {logos.map((logo) => (
-                <Marca key={`${logo.name}|${logo.src ?? ""}`} logo={logo} escondida={copia === 1} />
+                <Marca key={`${logo.name}|${logo.src ?? ""}`} logo={logo} escondida={copia === 1} tamanho={maior ? "maior" : "normal"} />
               ))}
             </ul>
           ))}

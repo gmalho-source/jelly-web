@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { ChamadaParaProposta } from "@/components/ChamadaParaProposta";
+import { BotaoFlutuanteDaProposta, ChamadaParaProposta } from "@/components/ChamadaParaProposta";
 import { FaixaDeParceiros } from "@/components/FaixaDeParceiros";
 import { FormularioDeProposta } from "@/components/FormularioDeProposta";
 import { JellyWordmark } from "@/components/JellyLogo";
@@ -222,7 +222,7 @@ export default async function LandingPagePage({ params }: { params: Promise<{ lo
           (inverter) estragava os que trazem cor e fundo próprios. */}
       <section className="surface-paper border-b border-line py-10">
         <div className="mx-auto max-w-[1320px] px-5 sm:px-8">
-          <FaixaDeParceiros eyebrow="Confiaram-nos a marca" logos={semLigacao(clientes)} />
+          <FaixaDeParceiros eyebrow="Confiaram-nos a marca" logos={semLigacao(clientes)} maior />
         </div>
       </section>
 
@@ -373,6 +373,9 @@ export default async function LandingPagePage({ params }: { params: Promise<{ lo
           </p>
         </div>
       </section>
+
+      {/* O botão que flutua ao fundo do ecrã enquanto o formulário não se vê. */}
+      <BotaoFlutuanteDaProposta />
 
       {/* ── Rodapé mínimo ───────────────────────────────────────────────── */}
       <footer className="surface-ink py-8">
