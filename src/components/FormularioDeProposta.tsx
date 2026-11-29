@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { PerguntaDoPedido } from "@/components/PerguntaDoPedido";
 import { Link } from "@/i18n/navigation";
 import { pushEvent } from "@/lib/gtm";
 import { INDICATIVOS, PADRAO, rotulo } from "@/lib/indicativos";
 import { juntaOrigem } from "@/lib/origem-no-browser";
-import type { Formulario, Pedido } from "@/lib/origem";
+import type { Formulario } from "@/lib/origem";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -18,7 +17,6 @@ const ARRANQUE = [
 ];
 
 const ERROS = {
-  pedido: "Escolha o que procura.",
   name: "Diga-nos o seu nome.",
   company: "Falta a empresa ou marca.",
   email: "Falta o email.",
@@ -31,8 +29,11 @@ const ERROS = {
  * O formulário de pedido de proposta das landing pages.
  *
  * Vai para o mesmo sítio que o da página de contactos (`/api/contacto`): fica
- * gravado no painel, avisa a casa por email, responde a quem escreveu e, se for
- * um pedido de proposta, abre negócio no Pipedrive. Leva consigo de que página
+ * gravado no painel, avisa a casa por email, responde a quem escreveu e abre
+ * negócio no Pipedrive. Não pergunta «O que procura?», ao contrário da página
+ * de contactos: aqui o formulário é o pedido de proposta, e três opções antes
+ * do nome eram mais uma coisa a ler e uma dúvida a mais. Vai sempre como
+ * `pedido=proposta`. Leva consigo de que página
  * veio (`formulario`) e a origem da visita — UTM, gclid, site de onde se veio e
  * página de entrada — que o browser guardou ao chegar.
  *
@@ -40,12 +41,14 @@ const ERROS = {
  * `tipo_pedido`:
  * — `form_start`, na primeira vez que alguém entra num campo;
  * — `form_submit` (e `form_submit_success`, o nome antigo) quando o pedido
- *   chega ao servidor; `conversao_valida` é verdadeiro só para «proposta»;
+ *   chega ao servidor; aqui `tipo_pedido` é sempre «proposta» e
+ *   `conversao_valida` sempre verdadeiro, para o filtro do GTM servir as duas
+ *   páginas (nos contactos depende da resposta);
  * — `form_submit_error`, quando não chega.
  * Nunca vai o que a pessoa escreveu: isso são dados pessoais.
  *
- * Obrigatórios só os que servem para responder: o que procura, nome, empresa,
- * email e telefone. O resto ajuda a preparar a proposta, mas cada campo
+ * Obrigatórios só os que servem para responder: nome, empresa, email e
+ * telefone. O resto ajuda a preparar a proposta, mas cada campo
  * obrigatório a mais custa envios.
  */
 export function FormularioDeProposta({
@@ -62,7 +65,6 @@ export function FormularioDeProposta({
   orcamento: { rotulo: string; opcoes: string[] };
 }) {
   const [estado, setEstado] = useState<"livre" | "a-enviar" | "enviado" | "erro">("livre");
-  const [pedido, setPedido] = useState<Pedido | "">("");
   const [nome, setNome] = useState("");
   const [erros, setErros] = useState<Record<string, string>>({});
   const forma = useRef<HTMLFormElement>(null);
@@ -79,7 +81,6 @@ export function FormularioDeProposta({
     const valor = (campo: string) => String(dados.get(campo) ?? "").trim();
 
     const falta: Record<string, string> = {};
-    if (!pedido) falta.pedido = ERROS.pedido;
     if (!valor("name")) falta.name = ERROS.name;
     if (!valor("company")) falta.company = ERROS.company;
     if (!valor("email")) falta.email = ERROS.email;
@@ -89,7 +90,7 @@ export function FormularioDeProposta({
 
     if (Object.keys(falta).length) {
       setErros(falta);
-      const primeiro = ["pedido", "name", "company", "email", "phone"].find((campo) => falta[campo]);
+      const primeiro = ["name", "company", "email", "phone"].find((campo) => falta[campo]);
       const alvo = primeiro ? forma.current?.querySelector<HTMLElement>(`[name="${primeiro}"]`) : null;
       alvo?.focus();
       alvo?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -97,8 +98,9 @@ export function FormularioDeProposta({
     }
     setErros({});
 
-    const medida = { form_name: formulario, tipo_pedido: pedido };
+    const medida = { form_name: formulario, tipo_pedido: "proposta" };
     dados.set("formulario", formulario);
+    dados.set("pedido", "proposta");
     juntaOrigem(dados);
     setNome(valor("name").split(/\s+/)[0]);
     setEstado("a-enviar");
@@ -110,7 +112,7 @@ export function FormularioDeProposta({
         return;
       }
       setEstado("enviado");
-      const sucesso = { ...medida, conversao_valida: pedido === "proposta", newsletter: dados.get("newsletter") === "sim" };
+      const sucesso = { ...medida, conversao_valida: true, newsletter: dados.get("newsletter") === "sim" };
       pushEvent("form_submit", sucesso);
       pushEvent("form_submit_success", sucesso);
     } catch {
@@ -166,16 +168,6 @@ export function FormularioDeProposta({
           pushEvent("form_start", { form_name: formulario });
         }}
       >
-        <PerguntaDoPedido
-          locale="pt"
-          valor={pedido}
-          erro={erros.pedido}
-          onChange={(escolha) => {
-            setPedido(escolha);
-            limpa("pedido");
-          }}
-        />
-
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="grid gap-1.5">
             <label htmlFor="lp-name" className={rotuloDe}>Nome</label>
