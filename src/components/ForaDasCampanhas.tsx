@@ -3,8 +3,15 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
-/** As landing pages das campanhas: `/lp/...`, só em português. */
-export const eLandingPage = (caminho: string | null) => Boolean(caminho && /^\/lp(\/|$)/.test(caminho));
+/**
+ * As landing pages das campanhas: `/lp/...`, só em português.
+ *
+ * Com ou sem a língua à frente: no browser o caminho é o público (`/lp/...`),
+ * mas a página publicada é desenhada no caminho interno, depois da reescrita
+ * do next-intl (`/pt/lp/...`). Em desenvolvimento só se via o primeiro, e em
+ * produção o menu aparecia.
+ */
+export const eLandingPage = (caminho: string | null) => Boolean(caminho && /^\/(?:pt\/|en\/)?lp(?:\/|$)/.test(caminho));
 
 /**
  * O menu e o rodapé do site, menos nas landing pages.
