@@ -180,11 +180,11 @@ export const LANDING_PAGES: LandingPage[] = [
     meta: {
       titulo: "Agência Google Ads e Meta Ads: gestão de campanhas pagas",
       descricao:
-        "Gestão de campanhas Google Ads, Meta Ads (Facebook e Instagram), LinkedIn Ads e TikTok Ads, com conversões medidas e foco no custo por cliente. Google Partner. Peça uma proposta.",
+        "Gestão de campanhas Google Ads, Meta Ads (Facebook e Instagram), LinkedIn Ads e TikTok Ads, com conversões medidas e foco em qualidade e conversão. Google Partner. Peça uma proposta.",
     },
     topo: { video: "/media/marketing-paid-topo.mp4", poster: "/media/marketing-paid-topo-poster.webp" },
     eyebrow: "Agência de performance · Google Partner · Meta Business Partner",
-    titulo: "Gestão de campanhas Google Ads e Meta Ads com foco no custo por cliente.",
+    titulo: "Gestão de campanhas Google Ads e Meta Ads com foco em qualidade e conversão.",
     subtitulo:
       "Planeamos, criamos e otimizamos anúncios no Google, Facebook, Instagram, LinkedIn e TikTok, com as conversões medidas de ponta a ponta e um relatório que mostra quanto custa cada lead e cada venda.",
     pontos: [
@@ -273,7 +273,7 @@ export const LANDING_PAGES: LandingPage[] = [
       },
     ],
     fecho: {
-      titulo: "Quer saber quanto lhe pode custar cada cliente?",
+      titulo: "Quer anúncios que tragam contactos de qualidade e que convertam?",
       corpo: "Diga-nos onde investe hoje e o que quer alcançar. Respondemos com uma proposta e um plano de media.",
     },
     formularioCopy: {
