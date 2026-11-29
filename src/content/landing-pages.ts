@@ -69,7 +69,7 @@ export const LANDING_PAGES: LandingPage[] = [
     pontos: [
       "**Estratégia de marketing digital** com objetivos e métricas definidos à partida",
       "**Conteúdos para redes sociais**: linha editorial, produção e publicação com cadência",
-      "**Paid Media**: gestão de anúncios no Google, Meta, LinkedIn e TikTok, com foco no custo por cliente",
+      "**Paid Media**: gestão de anúncios no Google, Meta, LinkedIn e TikTok, com foco em qualidade e conversão",
       "**Visibilidade IA (GEO/SEO)**: a sua marca encontrada no Google e nas respostas do ChatGPT, Gemini e Perplexity",
       "**Relatórios claros**: quanto investiu, o que voltou e o que muda a seguir",
     ],
