@@ -10,6 +10,7 @@ import { absoluto } from "@/lib/email-aviso";
 import { isValidEmail, normalizeEmail } from "@/lib/billing/auth";
 import { withinRateLimit } from "@/lib/billing/store";
 import { envOr } from "@/lib/env";
+import { pedeSubscricao } from "@/lib/pede-subscricao";
 import { CAMPOS_DE_ORIGEM, NOME_DO_FORMULARIO, PEDIDOS, eFormulario, ePedido, fonteDe, origemDoFormulario, ROTULOS_DA_ORIGEM } from "@/lib/origem";
 
 export const runtime = "nodejs";
@@ -73,6 +74,9 @@ export async function POST(request: NextRequest) {
     .slice(0, 12)
     .join(", ");
   const origem = origemDoFormulario(dados);
+  // A caixa da newsletter: opcional e desmarcada. Quem a marca recebe a carta de
+  // confirmação, e só entra na lista do Brevo quando carregar no link dela.
+  const newsletter = texto("newsletter", 5) === "sim";
   const eLanding = formulario !== "contacto";
 
   // A mesma regra do formulário, aqui outra vez: a validação do browser é uma
@@ -220,6 +224,7 @@ export async function POST(request: NextRequest) {
       { rotulo: "Website", valor: site },
       { rotulo: "Interesse", valor: services },
       { rotulo: "Orçamento", valor: budget },
+      { rotulo: "Newsletter", valor: newsletter ? "Pediu para receber (falta confirmar pelo email)" : "" },
     ],
     origem: [
       { rotulo: "Fonte", valor: fonteDe(origem) },
@@ -262,6 +267,8 @@ export async function POST(request: NextRequest) {
   // O negócio no Pipedrive abre-se depois da resposta. São três chamadas a um
   // servidor de fora e quem submeteu não tem de esperar por elas — e se
   // falharem, o pedido está gravado e avisado de qualquer maneira.
+  if (newsletter) after(async () => void (await pedeSubscricao(email, locale, `formulario:${formulario}`)));
+
   // Só um pedido de proposta abre negócio: uma parceria ou uma candidatura no
   // pipeline comercial era ruído a limpar à mão. A nota do negócio leva a
   // origem, para se ver no Pipedrive de que campanha veio.
@@ -274,6 +281,7 @@ export async function POST(request: NextRequest) {
       site ? `Website: ${site}` : "",
       services ? `Interesse: ${services}` : "",
       budget ? `Orçamento: ${budget}` : "",
+      newsletter ? "Newsletter: pediu para receber (falta confirmar pelo email)" : "",
     ]
       .filter(Boolean)
       .join("\n"),

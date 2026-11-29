@@ -1,10 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { enviaEmail } from "@/lib/email";
-import { cartaDeSubscricao } from "@/lib/email-subscricao";
-import { DIAS_DE_VALIDADE, bilheteLido, bilheteNovo, emSilencio, guardaNoBrevo } from "@/lib/subscricao";
+import { pedeSubscricao } from "@/lib/pede-subscricao";
+import { bilheteLido, emSilencio, guardaNoBrevo } from "@/lib/subscricao";
 import { isValidEmail, normalizeEmail } from "@/lib/billing/auth";
 import { withinRateLimit } from "@/lib/billing/store";
-import { SITE_URL } from "@/lib/seo";
 
 export const runtime = "nodejs";
 
@@ -43,25 +41,9 @@ export async function POST(request: NextRequest) {
 
   const lingua = corpo.lingua === "en" ? "en" : "pt";
   const origem = String(corpo.origem ?? "site").slice(0, 120);
-  const bilhete = bilheteNovo(email, lingua, origem);
-  const raiz = SITE_URL.replace(/\/$/, "");
-  const endereco = lingua === "en" ? `${raiz}/en/subscribe/${bilhete}` : `${raiz}/subscrever/${bilhete}`;
+  const pedido = await pedeSubscricao(email, lingua, origem);
+  if (!pedido.ok) return NextResponse.json({ ok: false }, { status: 502 });
 
-  const carta = cartaDeSubscricao({ locale: lingua, endereco, dias: DIAS_DE_VALIDADE });
-  const saiu = await enviaEmail({
-    to: email,
-    subject: carta.subject,
-    html: carta.html,
-    text: carta.text,
-    voz: "blog",
-  }).catch((erro) => ({ ok: false, erro: erro instanceof Error ? erro.message : String(erro) }));
-
-  if (!saiu.ok) {
-    console.error(`[subscrever] a carta para ${emSilencio(email)} não saiu: ${saiu.erro ?? "sem razão"}`);
-    return NextResponse.json({ ok: false }, { status: 502 });
-  }
-
-  console.log(`[subscrever] pedido de ${emSilencio(email)} (${lingua}, ${origem})`);
   return NextResponse.json({ ok: true });
 }
 

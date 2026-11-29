@@ -110,7 +110,7 @@ export function FormularioDeProposta({
         return;
       }
       setEstado("enviado");
-      const sucesso = { ...medida, conversao_valida: pedido === "proposta" };
+      const sucesso = { ...medida, conversao_valida: pedido === "proposta", newsletter: dados.get("newsletter") === "sim" };
       pushEvent("form_submit", sucesso);
       pushEvent("form_submit_success", sucesso);
     } catch {
@@ -263,6 +263,15 @@ export function FormularioDeProposta({
           <label htmlFor="lp-message" className={rotuloDe}>O que quer alcançar{opcional}</label>
           <textarea id="lp-message" name="message" rows={3} placeholder="Ex.: mais pedidos de orçamento, lançar um produto, responder mais depressa aos leads…" className={campo} />
         </div>
+
+        {/* A newsletter: opcional e desmarcada, à parte do pedido. O aviso de
+            privacidade em baixo chega para responder ao pedido; para enviar
+            novidades é preciso este consentimento, dado de propósito. Quem a
+            marca recebe um email para confirmar antes de entrar na lista. */}
+        <label className="flex cursor-pointer items-start gap-3 text-sm leading-snug text-fg-soft">
+          <input type="checkbox" name="newsletter" value="sim" className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-red)]" />
+          <span>Quero receber novidades e conteúdos da Jelly por email. Pode sair a qualquer momento.</span>
+        </label>
 
         {/* A armadilha para robôs, como no formulário de contactos. */}
         <input type="text" name="empresa_" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute left-[-9999px] h-0 w-0 opacity-0" />
