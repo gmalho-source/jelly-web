@@ -34,8 +34,6 @@ export type LandingPage = {
   subtitulo: string;
   /** Três razões curtas, ao lado do formulário. */
   pontos: string[];
-  /** A parede de logos de parceiros a mostrar, se houver. */
-  parceiros?: { parede: string; eyebrow: string };
   dores: { eyebrow: string; titulo: string; cartoes: Cartao[] };
   servicos: { eyebrow: string; titulo: string; lista: Cartao[] };
   /** Projetos da casa que provam o que a página diz, pelo slug. */
@@ -74,7 +72,6 @@ export const LANDING_PAGES: LandingPage[] = [
       "Redes sociais, SEO, conteúdo e anúncios geridos pela mesma equipa",
       "Relatórios claros: quanto investiu, o que voltou e o que muda a seguir",
     ],
-    parceiros: { parede: "parceiros-marketing", eyebrow: "Parceiros e certificações" },
     dores: {
       eyebrow: "Porque a Jelly",
       titulo: "Marketing que se mede em vendas, não em gostos.",
@@ -167,7 +164,7 @@ export const LANDING_PAGES: LandingPage[] = [
     formularioCopy: {
       titulo: "Peça uma proposta",
       subtitulo: "Leva dois minutos. Respondemos com uma primeira leitura do seu caso.",
-      interesses: ["Estratégia", "Redes sociais", "SEO", "Visibilidade IA", "Anúncios online", "Conteúdo e vídeo", "Branding", "Automação e CRM"],
+      interesses: ["Estratégia", "Redes sociais", "SEO", "Visibilidade IA", "Anúncios online", "Conteúdo e vídeo", "Branding", "Website", "Automação e CRM"],
       orcamento: {
         rotulo: "Orçamento mensal previsto",
         opcoes: ["Até 1.500 € / mês", "1.500 € a 3.000 € / mês", "3.000 € a 6.000 € / mês", "Mais de 6.000 € / mês", ORCAMENTO_DESCONHECIDO],
@@ -194,7 +191,6 @@ export const LANDING_PAGES: LandingPage[] = [
       "Se já investe em anúncios, começamos por auditar as contas que tem",
       "Conversões medidas a sério: GA4, Tag Manager e Consent Mode",
     ],
-    parceiros: { parede: "parceiros-marketing", eyebrow: "Parceiros e certificações" },
     dores: {
       eyebrow: "O problema",
       titulo: "Investir mais em anúncios não é o mesmo que vender mais.",
@@ -282,7 +278,7 @@ export const LANDING_PAGES: LandingPage[] = [
     formularioCopy: {
       titulo: "Peça uma proposta",
       subtitulo: "Leva dois minutos. Se já investe em anúncios, diga-nos em que canais.",
-      interesses: ["Google Ads", "Meta Ads (Facebook e Instagram)", "LinkedIn Ads", "TikTok Ads", "YouTube", "Tracking e conversões", "Landing pages"],
+      interesses: ["Google Ads", "Meta Ads (Facebook e Instagram)", "LinkedIn Ads", "TikTok Ads", "YouTube", "Tracking e conversões", "Landing pages", "Website"],
       orcamento: {
         rotulo: "Investimento mensal previsto em anúncios",
         opcoes: ["Até 1.000 € / mês", "1.000 € a 3.000 € / mês", "3.000 € a 10.000 € / mês", "Mais de 10.000 € / mês", ORCAMENTO_DESCONHECIDO],
@@ -309,7 +305,6 @@ export const LANDING_PAGES: LandingPage[] = [
       "Integração com o seu CRM e fluxos de automação",
       "Do kickoff ao lançamento em 4 a 6 semanas, num projeto típico",
     ],
-    parceiros: { parede: "ia", eyebrow: "Os modelos com que trabalhamos" },
     dores: {
       eyebrow: "Onde a IA paga a conta",
       titulo: "Não vendemos IA. Implementamos sistemas que entregam resultados.",
@@ -387,7 +382,7 @@ export const LANDING_PAGES: LandingPage[] = [
     formularioCopy: {
       titulo: "Peça uma proposta",
       subtitulo: "Leva dois minutos. Diga-nos o processo que quer pôr a trabalhar com IA.",
-      interesses: ["Agente de IA para leads", "Atendimento ao cliente", "Integração CRM e automação", "IA no marketing e conteúdos", "Consultoria de IA"],
+      interesses: ["Agente de IA para leads", "Atendimento ao cliente", "Integração CRM e automação", "IA no marketing e conteúdos", "Website", "Consultoria de IA"],
       orcamento: {
         rotulo: "Orçamento previsto para o projeto",
         opcoes: ["Até 5.000 €", "5.000 € a 15.000 €", "15.000 € a 40.000 €", "Mais de 40.000 €", ORCAMENTO_DESCONHECIDO],

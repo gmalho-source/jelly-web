@@ -13,7 +13,7 @@ import { PreferenciasDeCookies } from "@/components/PreferenciasDeCookies";
 import { agentesLeads } from "@/content/agentes-leads";
 import { LANDING_PAGES, landingPage } from "@/content/landing-pages";
 import { ligacaoWhatsApp } from "@/content/whatsapp";
-import { getArchivedProjects, getClientLogos, getLogoWall, getMilestones, getProjectGrid, getProjects, getTeam } from "@/lib/cms";
+import { getArchivedProjects, getClientLogos, getMilestones, getProjectGrid, getProjects, getTeam } from "@/lib/cms";
 import { subtituloNaLingua } from "@/lib/projeto-na-lingua";
 
 /**
@@ -25,7 +25,7 @@ import { subtituloNaLingua } from "@/lib/projeto-na-lingua";
  * o botão, e um rodapé com o legal. O WhatsApp fica, porque é uma conversa.
  *
  * A ordem é a de quem chega de um anúncio e ainda não conhece a casa: a
- * promessa e o formulário; quem já confiou em nós (logos, parceiros); o
+ * promessa e o formulário; quem já confiou em nós (os logos dos clientes); o
  * problema que resolvemos; o que fazemos; a prova, com números validados pelos
  * clientes; como trabalhamos; as objeções, respondidas; e o pedido outra vez.
  *
@@ -66,11 +66,10 @@ export default async function LandingPagePage({ params }: { params: Promise<{ lo
   if (!pagina || locale !== "pt") notFound();
   setRequestLocale(locale);
 
-  const [anos, arquivo, clientes, parceiros, equipa, grelha, projetos] = await Promise.all([
+  const [anos, arquivo, clientes, equipa, grelha, projetos] = await Promise.all([
     anosDeCasa(),
     getArchivedProjects(),
     getClientLogos(),
-    pagina.parceiros ? getLogoWall(pagina.parceiros.parede) : Promise.resolve([]),
     getTeam(),
     getProjectGrid(),
     getProjects(),
@@ -192,7 +191,6 @@ export default async function LandingPagePage({ params }: { params: Promise<{ lo
       <section className="surface-paper border-b border-line py-10">
         <div className="mx-auto max-w-[1320px] px-5 sm:px-8">
           <FaixaDeParceiros eyebrow="Confiaram-nos a marca" logos={semLigacao(clientes)} />
-          {pagina.parceiros && parceiros.length ? <FaixaDeParceiros eyebrow={pagina.parceiros.eyebrow} logos={semLigacao(parceiros)} /> : null}
         </div>
       </section>
 
@@ -349,8 +347,8 @@ export default async function LandingPagePage({ params }: { params: Promise<{ lo
         <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-4 px-5 text-xs text-fg-soft sm:px-8">
           <p>© {new Date().getFullYear()} Jelly · Agência de marketing digital e inteligência artificial · Lisboa</p>
           <div className="flex flex-wrap items-center gap-5">
-            <Link href={{ pathname: "/legal/[slug]", params: { slug: "politica-de-privacidade" } }} className="hover:text-fg">Política de privacidade</Link>
-            <Link href={{ pathname: "/legal/[slug]", params: { slug: "politica-de-cookies" } }} className="hover:text-fg">Política de cookies</Link>
+            <Link href={{ pathname: "/legal/[slug]", params: { slug: "politica-de-privacidade" } }} target="_blank" rel="noopener" className="hover:text-fg">Política de privacidade</Link>
+            <Link href={{ pathname: "/legal/[slug]", params: { slug: "politica-de-cookies" } }} target="_blank" rel="noopener" className="hover:text-fg">Política de cookies</Link>
             <PreferenciasDeCookies rotulo="Preferências de cookies" politica="/legal/politica-de-cookies" className="hover:text-fg" />
           </div>
         </div>

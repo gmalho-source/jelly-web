@@ -282,7 +282,8 @@ export function FormularioDeProposta({
         ) : null}
         <p className="text-xs leading-relaxed text-fg-soft">
           Sem compromisso. Usamos os seus dados só para responder a este pedido (
-          <Link href={{ pathname: "/legal/[slug]", params: { slug: "politica-de-privacidade" } }} className="underline underline-offset-2 hover:text-fg">
+          {/* Num separador novo: quem vai ler a política a meio do formulário não perde o que já escreveu. */}
+          <Link href={{ pathname: "/legal/[slug]", params: { slug: "politica-de-privacidade" } }} target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-fg">
             política de privacidade
           </Link>
           ).
