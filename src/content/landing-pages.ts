@@ -60,7 +60,7 @@ export const LANDING_PAGES: LandingPage[] = [
     meta: {
       titulo: "Agência de marketing digital em Lisboa",
       descricao:
-        "Agência de marketing digital com {anos} anos: estratégia, redes sociais, SEO, visibilidade IA, conteúdo e campanhas numa só equipa, com objetivos medidos. Peça uma proposta.",
+        "Agência de marketing digital com {anos} anos: estratégia, redes sociais, visibilidade IA (GEO/SEO), conteúdo e campanhas numa só equipa, com objetivos medidos. Peça uma proposta.",
     },
     topo: { video: "/media/marketing-hero.mp4", poster: "/media/marketing-hero-poster.webp" },
     eyebrow: "Agência de marketing digital · Lisboa",
@@ -104,10 +104,9 @@ export const LANDING_PAGES: LandingPage[] = [
       lista: [
         { titulo: "Estratégia de marketing digital", corpo: "Diagnóstico, objetivos, públicos, canais, orçamento e KPIs, num plano que se cumpre." },
         { titulo: "Gestão de redes sociais", corpo: "Linha editorial, conteúdos, publicação, comunidade e anúncios nas redes." },
-        { titulo: "SEO", corpo: "Ser encontrado no Google por quem já procura o que vende." },
         {
-          titulo: "Visibilidade IA",
-          corpo: "Pôr a sua marca nas respostas do ChatGPT, Gemini, Perplexity e dos resumos de IA do Google, e medir quantas vezes é citada.",
+          titulo: "Visibilidade IA (GEO/SEO)",
+          corpo: "Ser encontrado no Google e nas respostas do ChatGPT, Gemini, Perplexity e dos resumos de IA do Google, e medir quantas vezes a marca é citada.",
         },
         { titulo: "Campanhas pagas", corpo: "Google Ads, Meta, LinkedIn e TikTok, geridos como um só orçamento." },
         { titulo: "Conteúdo e vídeo", corpo: "Artigos, newsletters e produção audiovisual com o Jelly.Studio." },
@@ -164,7 +163,7 @@ export const LANDING_PAGES: LandingPage[] = [
     formularioCopy: {
       titulo: "Peça uma proposta",
       subtitulo: "Leva dois minutos. Respondemos com uma primeira leitura do seu caso.",
-      interesses: ["Estratégia", "Redes sociais", "SEO", "Visibilidade IA", "Anúncios online", "Conteúdo e vídeo", "Branding", "Website", "Automação e CRM"],
+      interesses: ["Estratégia", "Redes sociais", "Visibilidade IA (GEO/SEO)", "Anúncios online", "Conteúdo e vídeo", "Branding", "Website", "Automação e CRM"],
       orcamento: {
         rotulo: "Orçamento mensal previsto",
         opcoes: ["Até 1.500 € / mês", "1.500 € a 3.000 € / mês", "3.000 € a 6.000 € / mês", "Mais de 6.000 € / mês", ORCAMENTO_DESCONHECIDO],
