@@ -1832,7 +1832,7 @@ export interface Milestone {
   createdAt: string;
 }
 /**
- * Os briefings da página de contactos e as subscrições do JellyCARE.
+ * Os briefings da página de contactos, os pedidos das landing pages das campanhas e as subscrições do JellyCARE.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "messages".
@@ -1843,9 +1843,20 @@ export interface Message {
   company?: string | null;
   email: string;
   phone?: string | null;
-  origin?: ('contacto' | 'jellycare') | null;
+  origin?: ('contacto' | 'jellycare' | 'lp-marketing' | 'lp-paid-media' | 'lp-ia') | null;
+  pedido?: ('proposta' | 'parceria' | 'emprego') | null;
   plan?: string | null;
   site?: string | null;
+  budget?: string | null;
+  services?: string | null;
+  utmSource?: string | null;
+  utmMedium?: string | null;
+  utmCampaign?: string | null;
+  utmTerm?: string | null;
+  utmContent?: string | null;
+  gclid?: string | null;
+  referrer?: string | null;
+  landingPage?: string | null;
   message?: string | null;
   start?: ('um-mes' | 'dois-tres' | 'mais-tarde' | 'nao-sei') | null;
   brief?: (number | null) | Attachment;
@@ -2990,8 +3001,19 @@ export interface MessagesSelect<T extends boolean = true> {
   email?: T;
   phone?: T;
   origin?: T;
+  pedido?: T;
   plan?: T;
   site?: T;
+  budget?: T;
+  services?: T;
+  utmSource?: T;
+  utmMedium?: T;
+  utmCampaign?: T;
+  utmTerm?: T;
+  utmContent?: T;
+  gclid?: T;
+  referrer?: T;
+  landingPage?: T;
   message?: T;
   start?: T;
   brief?: T;

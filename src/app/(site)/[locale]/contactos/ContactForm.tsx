@@ -1,7 +1,12 @@
 "use client";
 
+import { useLocale } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { PerguntaDoPedido } from "@/components/PerguntaDoPedido";
+import type { Locale } from "@/i18n/routing";
 import { pushEvent } from "@/lib/gtm";
+import { juntaOrigem } from "@/lib/origem-no-browser";
+import type { Pedido } from "@/lib/origem";
 import { INDICATIVOS, PADRAO, rotulo } from "@/lib/indicativos";
 
 type Copy = {
@@ -39,8 +44,13 @@ const LIMITE = 4_000_000;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+const FALTA_O_PEDIDO = { pt: "Escolha o que procura.", en: "Choose what you are looking for." };
+
 export function ContactForm({ copy }: { copy: Copy }) {
+  const locale = useLocale() as Locale;
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error" | "grande">("idle");
+  const [pedido, setPedido] = useState<Pedido | "">("");
+  const comecou = useRef(false);
   const [nome, setNome] = useState("");
   /*
    * Um erro por campo, e não um aviso no fim a dizer que falta alguma coisa.
@@ -79,6 +89,7 @@ export function ContactForm({ copy }: { copy: Copy }) {
     const digitos = valores.phone.replace(/\D/g, "").length;
 
     const falta: Record<string, string> = {};
+    if (!pedido) falta.pedido = FALTA_O_PEDIDO[locale];
     if (!valores.name) falta.name = copy.erros.name;
     if (!valores.company) falta.company = copy.erros.company;
     if (!valores.email) falta.email = copy.erros.email;
@@ -92,7 +103,7 @@ export function ContactForm({ copy }: { copy: Copy }) {
       // A ordem é a do formulário, não a do objecto: quem lê de cima para baixo
       // espera ir para o primeiro campo que falta, não para o primeiro que o
       // código verificou.
-      const primeiro = ["name", "company", "email", "phone", "message"].find((campo) => falta[campo]);
+      const primeiro = ["pedido", "name", "company", "email", "phone", "message"].find((campo) => falta[campo]);
       if (primeiro) {
         const alvo = forma.current?.querySelector<HTMLElement>(`[name="${primeiro}"]`);
         alvo?.focus();
@@ -111,7 +122,7 @@ export function ContactForm({ copy }: { copy: Copy }) {
      */
     const falhou = (form_error: string) => {
       setState(form_error === "ficheiro_grande" ? "grande" : "error");
-      pushEvent("form_submit_error", { form_name: "contacto", form_error });
+      pushEvent("form_submit_error", { form_name: "contacto", form_error, tipo_pedido: pedido });
     };
 
     const ficheiro = data.get("brief");
@@ -126,10 +137,19 @@ export function ContactForm({ copy }: { copy: Copy }) {
       // Vai como formulário e não como JSON: o briefing é um ficheiro, e um
       // ficheiro dentro de JSON obrigava a codificá-lo em base64 — mais um
       // terço de peso por nada.
+      // A origem da visita (UTM, gclid, site de onde veio, página de entrada)
+      // vai com o pedido: o browser guardou-a quando a pessoa chegou.
+      data.set("formulario", "contacto");
+      juntaOrigem(data);
       const response = await fetch("/api/contacto", { method: "POST", body: data });
       if (!response.ok) return falhou(`http_${response.status}`);
       setState("sent");
-      pushEvent("form_submit_success", { form_name: "contacto" });
+      // Para o GTM: `form_submit` é a conversão das campanhas, e só conta
+      // quando `tipo_pedido` é «proposta» (o filtro está no acionador).
+      // `form_submit_success` fica pelos acionadores que já o usavam.
+      const medida = { form_name: "contacto", tipo_pedido: pedido, conversao_valida: pedido === "proposta" };
+      pushEvent("form_submit", medida);
+      pushEvent("form_submit_success", medida);
     } catch {
       falhou("rede");
     }
@@ -182,7 +202,28 @@ export function ContactForm({ copy }: { copy: Copy }) {
     });
 
   return (
-    <form ref={forma} onSubmit={onSubmit} className="grid gap-4" noValidate>
+    <form
+      ref={forma}
+      onSubmit={onSubmit}
+      className="grid gap-4"
+      noValidate
+      onFocus={() => {
+        // A primeira vez que alguém entra num campo: o início do formulário,
+        // para o GTM ver quantos começam e quantos acabam.
+        if (comecou.current) return;
+        comecou.current = true;
+        pushEvent("form_start", { form_name: "contacto" });
+      }}
+    >
+      <PerguntaDoPedido
+        locale={locale}
+        valor={pedido}
+        erro={erros.pedido}
+        onChange={(escolha) => {
+          setPedido(escolha);
+          limpa("pedido");
+        }}
+      />
       <div className="grid gap-1.5">
         <label htmlFor="name" className="eyebrow text-fg-soft">
           {copy.name}

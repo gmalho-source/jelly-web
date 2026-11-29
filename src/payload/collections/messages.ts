@@ -1,6 +1,7 @@
 import type { CollectionConfig } from "payload";
 import { doModulo } from "../acesso";
 import { escondeDe } from "../acesso";
+import { PEDIDOS } from "@/lib/origem";
 
 /**
  * O que chega pelo formulário de contactos.
@@ -18,11 +19,11 @@ export const Messages: CollectionConfig = {
   admin: {
     useAsTitle: "name",
     group: "Casa", hidden: escondeDe("mensagens"),
-    defaultColumns: ["name", "company", "origin", "status", "createdAt"],
+    defaultColumns: ["name", "company", "pedido", "origin", "status", "createdAt"],
     // Procurar por email: a caixa da lista só olha para o campo do título, e
     // quem vem procurar uma mensagem sabe muitas vezes o endereço e não o nome.
     listSearchableFields: ["name", "email"],
-    description: "Os briefings da página de contactos e as subscrições do JellyCARE.",
+    description: "Os briefings da página de contactos, os pedidos das landing pages das campanhas e as subscrições do JellyCARE.",
   },
   access: { ...doModulo(["mensagens"]), create: () => false },
   fields: [
@@ -58,10 +59,70 @@ export const Messages: CollectionConfig = {
           options: [
             { label: "Contactos", value: "contacto" },
             { label: "JellyCARE", value: "jellycare" },
+            { label: "Landing · Marketing digital", value: "lp-marketing" },
+            { label: "Landing · Paid media", value: "lp-paid-media" },
+            { label: "Landing · Inteligência artificial", value: "lp-ia" },
           ],
         },
+        /*
+         * «O que procura?» — a pergunta obrigatória dos formulários. Só um
+         * pedido de proposta conta como conversão nas campanhas e abre negócio
+         * no Pipedrive; as parcerias e as candidaturas chegam na mesma, mas
+         * ficam por aqui. Vazio nas mensagens de antes da pergunta.
+         */
+        {
+          name: "pedido",
+          label: "O que procura",
+          type: "select",
+          admin: { readOnly: true },
+          options: PEDIDOS.map((pedido) => ({ label: pedido.label.pt, value: pedido.value })),
+        },
         { name: "plan", label: "Plano", type: "text", admin: { readOnly: true, condition: (data) => data?.origin === "jellycare" } },
-        { name: "site", label: "Website", type: "text", admin: { readOnly: true, condition: (data) => data?.origin === "jellycare" } },
+        { name: "site", label: "Website", type: "text", admin: { readOnly: true, condition: (data) => Boolean(data?.site) } },
+      ],
+    },
+    {
+      type: "row",
+      admin: { condition: (data) => Boolean(data?.budget || data?.services) },
+      fields: [
+        { name: "budget", label: "Orçamento", type: "text", admin: { readOnly: true } },
+        { name: "services", label: "Interesse", type: "text", admin: { readOnly: true } },
+      ],
+    },
+    /*
+     * De onde veio o contacto: as UTM e o gclid da primeira página da visita,
+     * o site de onde a pessoa chegou e a página onde entrou. O site guarda-os
+     * no browser ao chegar e manda-os com o formulário (ver lib/origem.ts).
+     * O site de origem conta quando não há UTM: o ChatGPT nem sempre as põe.
+     */
+    {
+      type: "collapsible",
+      label: "Origem do contacto",
+      admin: { initCollapsed: false, condition: (data) => Boolean(data?.utmSource || data?.gclid || data?.referrer || data?.landingPage) },
+      fields: [
+        {
+          type: "row",
+          fields: [
+            { name: "utmSource", label: "utm_source", type: "text", admin: { readOnly: true } },
+            { name: "utmMedium", label: "utm_medium", type: "text", admin: { readOnly: true } },
+            { name: "utmCampaign", label: "utm_campaign", type: "text", admin: { readOnly: true } },
+          ],
+        },
+        {
+          type: "row",
+          fields: [
+            { name: "utmTerm", label: "utm_term", type: "text", admin: { readOnly: true } },
+            { name: "utmContent", label: "utm_content", type: "text", admin: { readOnly: true } },
+            { name: "gclid", label: "gclid", type: "text", admin: { readOnly: true } },
+          ],
+        },
+        {
+          type: "row",
+          fields: [
+            { name: "referrer", label: "Site de origem", type: "text", admin: { readOnly: true } },
+            { name: "landingPage", label: "Página de entrada", type: "text", admin: { readOnly: true } },
+          ],
+        },
       ],
     },
     { name: "message", label: "O que precisa", type: "textarea", admin: { readOnly: true } },

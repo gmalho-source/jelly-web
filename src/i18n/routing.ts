@@ -40,6 +40,10 @@ export const routing = defineRouting({
     // endereço de raiz e o mesmo nas duas línguas, porque uma marca não se
     // traduz. Vive debaixo da Tecnologia, e quem o diz são as migalhas.
     "/jellycare": { pt: "/jellycare", en: "/jellycare" },
+    // As landing pages das campanhas pagas: só em português e fora do Google.
+    // O endereço é o mesmo nas duas línguas para o next-intl não reclamar; a
+    // versão inglesa não existe (404).
+    "/lp/[slug]": { pt: "/lp/[slug]", en: "/lp/[slug]" },
     "/equipa": { pt: "/equipa", en: "/team" },
     "/equipa/[slug]": { pt: "/equipa/[slug]", en: "/team/[slug]" },
     "/recrutamento": { pt: "/recrutamento", en: "/careers" },

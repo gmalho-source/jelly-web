@@ -32,6 +32,18 @@ export type Aviso = {
     /** Verdadeiro quando o ficheiro segue com o email. */
     segue: boolean;
   };
+  /** O que a pessoa procura: muda o assunto, para se triar na caixa de entrada. */
+  pedido?: "proposta" | "parceria" | "emprego";
+  /** O resto do que o formulário perguntou (pedido, formulário, site, orçamento…). Os vazios não aparecem. */
+  extras?: { rotulo: string; valor: string }[];
+  /** De onde veio o contacto: fonte, UTM, gclid, site de origem, página de entrada. */
+  origem?: { rotulo: string; valor: string }[];
+};
+
+const ASSUNTO: Record<NonNullable<Aviso["pedido"]>, string> = {
+  proposta: "Pedido de proposta",
+  parceria: "Parceria ou fornecimento",
+  emprego: "Emprego ou colaboração",
 };
 
 const kb = (bytes: number) =>
@@ -40,8 +52,9 @@ const kb = (bytes: number) =>
 /** Um endereço do painel ou do ficheiro pode vir relativo; o email precisa dele inteiro. */
 export const absoluto = (url: string) => (url.startsWith("http") ? url : `${SITE_URL}${url}`);
 
-export function avisoDeContacto({ nome, empresa, email, telefone, janela, mensagem, mensagemId, briefing }: Aviso) {
-  const assunto = `Briefing de ${nome}${empresa ? ` (${empresa})` : ""}`;
+export function avisoDeContacto({ nome, empresa, email, telefone, janela, mensagem, mensagemId, briefing, pedido, extras = [], origem = [] }: Aviso) {
+  const assunto = `${pedido ? ASSUNTO[pedido] : "Briefing"} de ${nome}${empresa ? ` (${empresa})` : ""}`;
+  const comValor = (linhas: { rotulo: string; valor: string }[]) => linhas.filter((linha) => linha.valor);
 
   const acoes = [
     mensagemId ? botao(`${SITE_URL}/admin/collections/messages/${mensagemId}`, "Ver no painel") : "",
@@ -59,9 +72,13 @@ export function avisoDeContacto({ nome, empresa, email, telefone, janela, mensag
         { rotulo: "Email", valor: email },
         { rotulo: "Telefone", valor: telefone },
         { rotulo: "Arranque", valor: janela },
+        ...extras,
       ],
       mensagem,
     ),
+    // A origem num bloco à parte: é para quem mede as campanhas, e misturada
+    // com os dados da pessoa atrapalhava quem só quer responder.
+    comValor(origem).length ? recibo("Origem do contacto", comValor(origem), "") : "",
     briefing
       ? p(
           briefing.segue
@@ -78,8 +95,8 @@ export function avisoDeContacto({ nome, empresa, email, telefone, janela, mensag
   const html = papel({
     locale: "pt",
     titulo: assunto,
-    antevisao: `${empresa || nome}: ${mensagem.slice(0, 90)}`,
-    sobretitulo: "Briefing novo",
+    antevisao: `${empresa || nome}: ${(mensagem || extras.find((linha) => linha.valor)?.valor || "").slice(0, 90)}`,
+    sobretitulo: pedido ? ASSUNTO[pedido] : "Briefing novo",
     cabeca: nome,
     corpo,
     rodape: "interno",
@@ -91,9 +108,10 @@ export function avisoDeContacto({ nome, empresa, email, telefone, janela, mensag
     `Email: ${email}`,
     telefone ? `Telefone: ${telefone}` : null,
     `Quer arrancar: ${janela || "—"}`,
+    ...comValor(extras).map((linha) => `${linha.rotulo}: ${linha.valor}`),
     "",
-    mensagem,
-    "",
+    ...(mensagem ? [mensagem, ""] : []),
+    ...(comValor(origem).length ? ["Origem do contacto", ...comValor(origem).map((linha) => `${linha.rotulo}: ${linha.valor}`), ""] : []),
     briefing
       ? `Briefing: ${briefing.nome} (${kb(briefing.bytes)})${briefing.segue ? ", em anexo" : ""}\n${absoluto(briefing.url)}`
       : null,

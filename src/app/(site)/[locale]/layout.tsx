@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { CookieConsent } from "@/components/CookieConsent";
 import { GoogleTagManager, GoogleTagManagerSemScript } from "@/components/GoogleTagManager";
 import { GTMRouteTracker } from "@/components/GTMRouteTracker";
+import { Atribuicao } from "@/components/Atribuicao";
+import { ForaDasCampanhas } from "@/components/ForaDasCampanhas";
 import { MedicoesDaVercel } from "@/components/MedicoesDaVercel";
 import { SiteFooter } from "@/components/SiteFooter";
 import { BotaoWhatsApp } from "@/components/BotaoWhatsApp";
@@ -84,14 +86,20 @@ export default async function SiteLayout({
             de a mostrar. Um componente do browser que um dia precise delas
             passa-as ele, só as do seu nome, com `pick` no servidor. */}
         <NextIntlClientProvider messages={null}>
-          <SiteHeader locale={locale} />
+          {/* Nas landing pages das campanhas (/lp/...) não há menu nem rodapé
+              do site: trazem os seus, mínimos. Ver ForaDasCampanhas. */}
+          <ForaDasCampanhas>
+            <SiteHeader locale={locale} />
+          </ForaDasCampanhas>
           {/* O logo está fixo no topo e tem 88px em qualquer ecrã. No telemóvel a
               margem de cima era 24px, e o texto de quase todas as páginas
               começava colado a ele — ou por baixo dele, onde a página tinha
               menos respiro próprio. Com 48px, o primeiro texto fica sempre a
               pelo menos ~24px do logo. */}
           <main className="pb-24 pt-12 sm:pb-0 sm:pt-24">{children}</main>
-          <SiteFooter />
+          <ForaDasCampanhas>
+            <SiteFooter />
+          </ForaDasCampanhas>
           {/* A conversa de WhatsApp, à mão em todas as páginas. */}
           <BotaoWhatsApp locale={locale} />
         </NextIntlClientProvider>
@@ -106,6 +114,9 @@ export default async function SiteLayout({
         <GoogleTagManager />
         {/* E as páginas seguintes, que o GTM sozinho não vê. */}
         <GTMRouteTracker />
+        {/* A origem da visita, para seguir com os formulários, e os cliques em
+            telefone e email, para o GTM. */}
+        <Atribuicao />
       </body>
     </html>
   );

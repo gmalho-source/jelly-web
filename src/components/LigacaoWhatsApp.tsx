@@ -19,7 +19,7 @@ export function LigacaoWhatsApp({
   children,
 }: {
   href: string;
-  origem: "botao_flutuante" | "rodape";
+  origem: "botao_flutuante" | "rodape" | "landing_page";
   rotulo?: string;
   className?: string;
   children: ReactNode;

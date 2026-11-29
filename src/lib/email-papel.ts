@@ -224,7 +224,7 @@ export function recibo(titulo: string, linhas: { rotulo: string; valor: string }
   <tr><td style="background:${PAPER};border-left:3px solid ${RED};border-radius:0 8px 8px 0;padding:20px 22px">
     <p style="margin:0 0 14px;font:600 11px/1.4 ${SANS};letter-spacing:.12em;text-transform:uppercase;color:${SUAVE}">${escapa(titulo)}</p>
     ${campos ? `<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 14px">${campos}</table>` : ""}
-    <p style="margin:0;font:400 15px/1.7 ${SANS};color:${TEXTO}">${paragrafos(mensagem)}</p>
+    ${mensagem ? `<p style="margin:0;font:400 15px/1.7 ${SANS};color:${TEXTO}">${paragrafos(mensagem)}</p>` : ""}
   </td></tr>
 </table>`;
 }

@@ -10,6 +10,7 @@ import { absoluto } from "@/lib/email-aviso";
 import { isValidEmail, normalizeEmail } from "@/lib/billing/auth";
 import { withinRateLimit } from "@/lib/billing/store";
 import { envOr } from "@/lib/env";
+import { CAMPOS_DE_ORIGEM, NOME_DO_FORMULARIO, PEDIDOS, eFormulario, ePedido, fonteDe, origemDoFormulario, ROTULOS_DA_ORIGEM } from "@/lib/origem";
 
 export const runtime = "nodejs";
 
@@ -51,9 +52,34 @@ export async function POST(request: NextRequest) {
   const phone = numero ? `${indicativoDe(texto("dial", 2).toUpperCase()).codigo} ${numero}` : "";
   const brief = dados.get("brief");
 
+  /*
+   * O que chegou com o formulário além do briefing: de que formulário veio
+   * (a página de contactos ou uma landing page), o que a pessoa procura, e o
+   * que as landing pages perguntam a mais. E a origem da visita (UTM, gclid,
+   * site de onde veio, página de entrada), que o browser guardou ao chegar.
+   */
+  const formularioPedido = texto("formulario", 30);
+  const formulario = eFormulario(formularioPedido) ? formularioPedido : "contacto";
+  const pedidoPedido = texto("pedido", 20);
+  // Sem pedido só um separador aberto antes da pergunta existir: conta como
+  // briefing, que era o que o formulário era.
+  const pedido = ePedido(pedidoPedido) ? pedidoPedido : undefined;
+  const site = texto("site", 200);
+  const budget = texto("budget", 80);
+  const services = dados
+    .getAll("services")
+    .map((valor) => String(valor).trim().slice(0, 60))
+    .filter(Boolean)
+    .slice(0, 12)
+    .join(", ");
+  const origem = origemDoFormulario(dados);
+  const eLanding = formulario !== "contacto";
+
   // A mesma regra do formulário, aqui outra vez: a validação do browser é uma
-  // cortesia, não uma garantia — um pedido pode chegar sem ela.
-  if (!name || !company || !message || !isValidEmail(email) || numero.replace(/\D/g, "").length < 6) {
+  // cortesia, não uma garantia — um pedido pode chegar sem ela. A mensagem é
+  // obrigatória nos contactos; nas landing pages é opcional — o pedido de
+  // proposta já diz o essencial, e cada campo a mais custa envios.
+  if (!name || !company || (!message && !eLanding) || !isValidEmail(email) || numero.replace(/\D/g, "").length < 6) {
     return NextResponse.json({ ok: false }, { status: 400 });
   }
 
@@ -139,7 +165,30 @@ export async function POST(request: NextRequest) {
 
     const registo = await payload.create({
       collection: "messages",
-      data: { name, company, email, phone, message, locale, status: "nova", start: janela, brief: anexo },
+      data: {
+        name,
+        company,
+        email,
+        phone,
+        message,
+        locale,
+        status: "nova",
+        start: janela,
+        brief: anexo,
+        origin: formulario,
+        ...(pedido ? { pedido } : {}),
+        ...(site ? { site } : {}),
+        ...(budget ? { budget } : {}),
+        ...(services ? { services } : {}),
+        utmSource: origem.utm_source,
+        utmMedium: origem.utm_medium,
+        utmCampaign: origem.utm_campaign,
+        utmTerm: origem.utm_term,
+        utmContent: origem.utm_content,
+        gclid: origem.gclid,
+        referrer: origem.referrer,
+        landingPage: origem.landing,
+      },
     });
     registoId = registo.id;
   } catch (error) {
@@ -154,6 +203,7 @@ export async function POST(request: NextRequest) {
   // A resposta à confirmação vai para um endereço só: o primeiro.
   const responderA = destinatarios(paraCasa)[0];
 
+  const nomeDoPedido = pedido ? (PEDIDOS.find((item) => item.value === pedido)?.label.pt ?? "") : "";
   const paraCasaCarta = avisoDeContacto({
     nome: name,
     empresa: company,
@@ -163,6 +213,18 @@ export async function POST(request: NextRequest) {
     mensagem: message,
     mensagemId: registoId,
     ...(briefing ? { briefing } : {}),
+    ...(pedido ? { pedido } : {}),
+    extras: [
+      { rotulo: "O que procura", valor: nomeDoPedido },
+      { rotulo: "Formulário", valor: NOME_DO_FORMULARIO[formulario] },
+      { rotulo: "Website", valor: site },
+      { rotulo: "Interesse", valor: services },
+      { rotulo: "Orçamento", valor: budget },
+    ],
+    origem: [
+      { rotulo: "Fonte", valor: fonteDe(origem) },
+      ...CAMPOS_DE_ORIGEM.map((campo) => ({ rotulo: ROTULOS_DA_ORIGEM[campo], valor: origem[campo] ?? "" })),
+    ],
   });
 
   const aviso = await enviaEmail({
@@ -200,14 +262,37 @@ export async function POST(request: NextRequest) {
   // O negócio no Pipedrive abre-se depois da resposta. São três chamadas a um
   // servidor de fora e quem submeteu não tem de esperar por elas — e se
   // falharem, o pedido está gravado e avisado de qualquer maneira.
-  after(async () => {
+  // Só um pedido de proposta abre negócio: uma parceria ou uma candidatura no
+  // pipeline comercial era ruído a limpar à mão. A nota do negócio leva a
+  // origem, para se ver no Pipedrive de que campanha veio.
+  const abreNoPipedrive = !pedido || pedido === "proposta";
+  const comOrigem = [
+    message,
+    [
+      nomeDoPedido ? `O que procura: ${nomeDoPedido}` : "",
+      `Formulário: ${NOME_DO_FORMULARIO[formulario]}`,
+      site ? `Website: ${site}` : "",
+      services ? `Interesse: ${services}` : "",
+      budget ? `Orçamento: ${budget}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    [
+      `Fonte: ${fonteDe(origem)}`,
+      ...CAMPOS_DE_ORIGEM.filter((campo) => origem[campo]).map((campo) => `${ROTULOS_DA_ORIGEM[campo]}: ${origem[campo]}`),
+    ].join("\n"),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  if (abreNoPipedrive) after(async () => {
     await abreNegocio({
       nome: name,
       empresa: company,
       email,
       telefone: phone,
       janela: janela ? (JANELAS.pt[janela] ?? "") : "",
-      mensagem: message,
+      mensagem: comOrigem,
       ...(briefing ? { briefingUrl: absoluto(briefing.url) } : {}),
       ...(briefing?.conteudo
         ? { ficheiro: { nome: briefing.nome, bytes: briefing.conteudo, tipo: briefing.tipo ?? "application/pdf" } }
