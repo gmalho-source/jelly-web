@@ -73,6 +73,33 @@ async function procura(chave: string, tipo: "persons" | "organizations", termo: 
   return dados?.items?.[0]?.item?.id;
 }
 
+/**
+ * O id de uma etiqueta de negócio, pelo nome — criada se ainda não existir.
+ *
+ * As etiquetas são as opções do campo `label_ids` dos negócios. Procura-se
+ * pelo nome, sem distinguir maiúsculas, para quem as renomear no Pipedrive ou
+ * as criar à mão não ficar com duas. Se não existir, cria-se pela API v2 dos
+ * campos (POST /dealFields/label_ids/options, que só acrescenta — não toca
+ * nas que já existem). Se nada disto resultar, devolve nada e o negócio abre
+ * na mesma, sem etiqueta: uma etiqueta em falta não vale um pedido perdido.
+ */
+async function idDaEtiqueta(chave: string, nome: string): Promise<number | undefined> {
+  type Opcao = { id?: number; label?: string };
+  const campos = await chama<{ field_code?: string; options?: Opcao[] | null }[]>(chave, "/dealFields?limit=500");
+  const etiquetas = campos?.find((campo) => campo.field_code === "label_ids")?.options ?? [];
+  const existente = etiquetas.find((opcao) => opcao.label?.trim().toLowerCase() === nome.trim().toLowerCase());
+  if (existente?.id) return existente.id;
+  if (!campos) return undefined;
+
+  const criadas = await chama<Opcao[]>(chave, "/dealFields/label_ids/options", {
+    metodo: "POST",
+    corpo: [{ label: nome, color: "blue" }],
+  });
+  const criada = criadas?.find((opcao) => opcao.label === nome) ?? criadas?.[0];
+  if (criada?.id) console.info(`[pipedrive] etiqueta criada: «${nome}» (${criada.id})`);
+  return criada?.id;
+}
+
 export type Briefing = {
   nome: string;
   empresa: string;
@@ -94,6 +121,12 @@ export type Briefing = {
   ficheiro?: { nome: string; bytes: Buffer; tipo: string };
   /** O registo na base do site, para se ir da ficha ao original. */
   mensagemId?: string | number;
+  /**
+   * A etiqueta do negócio, pelo nome. Só os pedidos das landing pages das
+   * campanhas pagas a levam («Origem - Paid Media»): é o que os separa no
+   * pipeline dos que chegam pela página de contactos.
+   */
+  etiqueta?: string;
 };
 
 export type Negocio = { ok: boolean; dealId?: number; erro?: string };
@@ -137,6 +170,8 @@ export async function abreNegocio(briefing: Briefing): Promise<Negocio> {
       personId = criada?.id;
     }
 
+    const etiquetaId = briefing.etiqueta ? await idDaEtiqueta(chave, briefing.etiqueta).catch(() => undefined) : undefined;
+
     const primeiro = briefing.nome.trim().split(/\s+/)[0] ?? briefing.nome;
     const negocio = await chama<{ id?: number }>(chave, "/deals", {
       metodo: "POST",
@@ -148,6 +183,7 @@ export async function abreNegocio(briefing: Briefing): Promise<Negocio> {
         ...(personId ? { person_id: personId } : {}),
         ...(orgId ? { org_id: orgId } : {}),
         ...(dono ? { owner_id: Number(dono) } : {}),
+        ...(etiquetaId ? { label_ids: [etiquetaId] } : {}),
         ...(campoBriefing ? { custom_fields: { [campoBriefing]: briefing.mensagem } } : {}),
       },
     });

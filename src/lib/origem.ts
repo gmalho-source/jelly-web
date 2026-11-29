@@ -108,3 +108,16 @@ export const NOME_DO_FORMULARIO: Record<Formulario, string> = {
   "lp-paid-media": "Landing · Paid media",
   "lp-ia": "Landing · Inteligência artificial",
 };
+
+/**
+ * A etiqueta do negócio no Pipedrive para os pedidos das landing pages: uma só
+ * para as três, porque o que diz é que o lead veio de uma campanha paga. Qual
+ * das páginas (e que campanha) está na nota do negócio. A página de contactos
+ * não leva etiqueta.
+ */
+const ETIQUETA_DAS_CAMPANHAS = "Origem - Paid Media";
+export const ETIQUETA_NO_PIPEDRIVE: Partial<Record<Formulario, string>> = {
+  "lp-marketing": ETIQUETA_DAS_CAMPANHAS,
+  "lp-paid-media": ETIQUETA_DAS_CAMPANHAS,
+  "lp-ia": ETIQUETA_DAS_CAMPANHAS,
+};
