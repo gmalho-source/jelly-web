@@ -157,7 +157,18 @@ export default async function LandingPagePage({ params }: { params: Promise<{ lo
                   <span aria-hidden="true" className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-red-texto text-[11px] text-white">
                     ✓
                   </span>
-                  {ponto}
+                  <span>
+                    {/* O nome do serviço, entre `**` no conteúdo, a negrito. */}
+                    {ponto.split(/\*\*(.+?)\*\*/).map((parte, indice) =>
+                      indice % 2 ? (
+                        <strong key={indice} className="font-semibold text-paper">
+                          {parte}
+                        </strong>
+                      ) : (
+                        parte
+                      ),
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>

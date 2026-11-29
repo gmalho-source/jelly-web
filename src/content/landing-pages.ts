@@ -32,7 +32,7 @@ export type LandingPage = {
   eyebrow: string;
   titulo: string;
   subtitulo: string;
-  /** Três razões curtas, ao lado do formulário. */
+  /** As razões curtas ao lado do formulário. O que vai entre `**` sai a negrito (o nome do serviço). */
   pontos: string[];
   dores: { eyebrow: string; titulo: string; cartoes: Cartao[] };
   servicos: { eyebrow: string; titulo: string; lista: Cartao[] };
@@ -65,12 +65,12 @@ export const LANDING_PAGES: LandingPage[] = [
     topo: { video: "/media/marketing-hero.mp4", poster: "/media/marketing-hero-poster.webp" },
     eyebrow: "Agência de marketing digital · Lisboa",
     titulo: "A agência de marketing digital que liga estratégia a resultados.",
-    subtitulo:
-      "Estratégia, redes sociais, SEO, visibilidade IA, conteúdo e anúncios numa só equipa, com um número a atingir desde o primeiro dia.",
+    subtitulo: "Ajudamos empresas a comunicar e a desempenhar melhor.",
     pontos: [
-      "Estratégia de marketing digital com objetivos e métricas definidos à partida",
-      "Redes sociais, SEO, conteúdo e anúncios geridos pela mesma equipa",
-      "Relatórios claros: quanto investiu, o que voltou e o que muda a seguir",
+      "**Estratégia de marketing digital** com objetivos e métricas definidos à partida",
+      "**Redes sociais, conteúdo e anúncios** geridos pela mesma equipa",
+      "**Visibilidade IA (GEO/SEO)**: a sua marca encontrada no Google e nas respostas do ChatGPT, Gemini e Perplexity",
+      "**Relatórios claros**: quanto investiu, o que voltou e o que muda a seguir",
     ],
     dores: {
       eyebrow: "Porque a Jelly",
