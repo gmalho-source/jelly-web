@@ -68,7 +68,8 @@ export const LANDING_PAGES: LandingPage[] = [
     subtitulo: "Ajudamos empresas a comunicar e a desempenhar melhor.",
     pontos: [
       "**Estratégia de marketing digital** com objetivos e métricas definidos à partida",
-      "**Redes sociais, conteúdo e anúncios** geridos pela mesma equipa",
+      "**Conteúdos para redes sociais**: linha editorial, produção e publicação com cadência",
+      "**Paid Media**: gestão de anúncios no Google, Meta, LinkedIn e TikTok, com foco no custo por cliente",
       "**Visibilidade IA (GEO/SEO)**: a sua marca encontrada no Google e nas respostas do ChatGPT, Gemini e Perplexity",
       "**Relatórios claros**: quanto investiu, o que voltou e o que muda a seguir",
     ],
