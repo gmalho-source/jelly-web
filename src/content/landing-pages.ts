@@ -386,7 +386,7 @@ export const LANDING_PAGES: LandingPage[] = [
       interesses: ["Agente de IA para leads", "Atendimento ao cliente", "Integração CRM e automação", "IA no marketing e conteúdos", "Website", "Consultoria de IA"],
       orcamento: {
         rotulo: "Orçamento previsto para o projeto",
-        opcoes: ["Até 5.000 €", "5.000 € a 15.000 €", "15.000 € a 40.000 €", "Mais de 40.000 €", ORCAMENTO_DESCONHECIDO],
+        opcoes: ["Até 5.000 €", "5.000 € a 15.000 €", "15.000 € a 25.000 €", "25.000 € a 50.000 €", "Mais de 50.000 €", ORCAMENTO_DESCONHECIDO],
       },
     },
   },
