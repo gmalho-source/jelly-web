@@ -62,13 +62,13 @@ export const LANDING_PAGES: LandingPage[] = [
     meta: {
       titulo: "Agência de marketing digital em Lisboa",
       descricao:
-        "Agência de marketing digital com {anos} anos: estratégia, redes sociais, SEO, conteúdo e campanhas numa só equipa, com objetivos medidos. Peça uma proposta.",
+        "Agência de marketing digital com {anos} anos: estratégia, redes sociais, SEO, visibilidade IA, conteúdo e campanhas numa só equipa, com objetivos medidos. Peça uma proposta.",
     },
     topo: { video: "/media/marketing-hero.mp4", poster: "/media/marketing-hero-poster.webp" },
     eyebrow: "Agência de marketing digital · Lisboa",
     titulo: "A agência de marketing digital que liga estratégia a resultados.",
     subtitulo:
-      "Estratégia, redes sociais, SEO, conteúdo e anúncios numa só equipa, com um número a atingir desde o primeiro dia.",
+      "Estratégia, redes sociais, SEO, visibilidade IA, conteúdo e anúncios numa só equipa, com um número a atingir desde o primeiro dia.",
     pontos: [
       "Estratégia de marketing digital com objetivos e métricas definidos à partida",
       "Redes sociais, SEO, conteúdo e anúncios geridos pela mesma equipa",
@@ -107,7 +107,11 @@ export const LANDING_PAGES: LandingPage[] = [
       lista: [
         { titulo: "Estratégia de marketing digital", corpo: "Diagnóstico, objetivos, públicos, canais, orçamento e KPIs, num plano que se cumpre." },
         { titulo: "Gestão de redes sociais", corpo: "Linha editorial, conteúdos, publicação, comunidade e anúncios nas redes." },
-        { titulo: "SEO e GEO", corpo: "Ser encontrado no Google e nas respostas do ChatGPT, Gemini e Perplexity." },
+        { titulo: "SEO", corpo: "Ser encontrado no Google por quem já procura o que vende." },
+        {
+          titulo: "Visibilidade IA",
+          corpo: "Pôr a sua marca nas respostas do ChatGPT, Gemini, Perplexity e dos resumos de IA do Google, e medir quantas vezes é citada.",
+        },
         { titulo: "Campanhas pagas", corpo: "Google Ads, Meta, LinkedIn e TikTok, geridos como um só orçamento." },
         { titulo: "Conteúdo e vídeo", corpo: "Artigos, newsletters e produção audiovisual com o Jelly.Studio." },
         { titulo: "Automação e CRM", corpo: "Jornadas de email e nurturing ligadas ao CRM, do primeiro contacto à venda." },
@@ -163,7 +167,7 @@ export const LANDING_PAGES: LandingPage[] = [
     formularioCopy: {
       titulo: "Peça uma proposta",
       subtitulo: "Leva dois minutos. Respondemos com uma primeira leitura do seu caso.",
-      interesses: ["Estratégia", "Redes sociais", "SEO", "Anúncios online", "Conteúdo e vídeo", "Branding", "Automação e CRM"],
+      interesses: ["Estratégia", "Redes sociais", "SEO", "Visibilidade IA", "Anúncios online", "Conteúdo e vídeo", "Branding", "Automação e CRM"],
       orcamento: {
         rotulo: "Orçamento mensal previsto",
         opcoes: ["Até 1.500 € / mês", "1.500 € a 3.000 € / mês", "3.000 € a 6.000 € / mês", "Mais de 6.000 € / mês", ORCAMENTO_DESCONHECIDO],
