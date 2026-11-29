@@ -68,15 +68,30 @@ export function BotaoFlutuanteDaProposta() {
   useEffect(() => {
     const formulario = document.getElementById("proposta");
     if (!formulario) return;
-    // Só depois do formulário: fora do ecrã e acima dele. Antes de lá chegar
-    // (no telemóvel, o formulário vem depois do texto de abertura) o botão
-    // apontava para baixo, para o que a pessoa já ia ver a seguir.
-    const observador = new IntersectionObserver(
-      ([entrada]) => setVisivel(!entrada.isIntersecting && entrada.boundingClientRect.top < 0),
-      { threshold: 0 },
-    );
-    observador.observe(formulario);
-    return () => observador.disconnect();
+    // Só depois do formulário: quando ele ficou todo acima do ecrã. Antes de lá
+    // chegar (no telemóvel, o formulário vem depois do texto de abertura) o
+    // botão apontava para o que a pessoa ia ver a seguir de qualquer maneira.
+    //
+    // Pela posição, a cada scroll, e não por um IntersectionObserver: esse só
+    // avisa quando o formulário entra ou sai do ecrã, e uma página que salta
+    // por cima dele (uma âncora, o voltar atrás que repõe a posição) nunca o
+    // fazia entrar — o botão não aparecia.
+    let fotograma = 0;
+    const ve = () => {
+      fotograma = 0;
+      setVisivel(formulario.getBoundingClientRect().bottom < 0);
+    };
+    const aoMexer = () => {
+      if (!fotograma) fotograma = requestAnimationFrame(ve);
+    };
+    ve();
+    window.addEventListener("scroll", aoMexer, { passive: true });
+    window.addEventListener("resize", aoMexer, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", aoMexer);
+      window.removeEventListener("resize", aoMexer);
+      cancelAnimationFrame(fotograma);
+    };
   }, []);
 
   return (
