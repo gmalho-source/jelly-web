@@ -6,7 +6,7 @@ import { avisoDeSubscricao, cartaDeSubscricaoCare } from "@/lib/email-jellycare"
 import { indicativoDe } from "@/lib/indicativos";
 import { campanhaDe, emEuros } from "@/lib/campanha";
 import { isValidEmail, normalizeEmail } from "@/lib/billing/auth";
-import { withinRateLimit } from "@/lib/billing/store";
+import { withinRateLimitOrPass } from "@/lib/billing/store";
 import { getCarePlans } from "@/lib/cms";
 import { envOr } from "@/lib/env";
 
@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
   }
 
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "desconhecido";
-  if (!withinRateLimit(`jellycare:${ip}`, 5, 60 * 60)) {
+  if (!(await withinRateLimitOrPass(`jellycare:${ip}`, 5, 60 * 60))) {
     return NextResponse.json({ ok: false }, { status: 429 });
   }
 

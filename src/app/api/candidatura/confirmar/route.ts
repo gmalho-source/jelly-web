@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getPayload } from "payload";
 import config from "@/../payload.config";
 import { aindaVale, resumoDaChave } from "@/lib/confirmacao";
-import { withinRateLimit } from "@/lib/billing/store";
+import { withinRateLimitOrPass } from "@/lib/billing/store";
 
 export const runtime = "nodejs";
 
@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "desconhecido";
   // Um travão contra quem queira experimentar chaves à sorte. Trinta e dois
   // bytes não se adivinham, mas não custa fechar a porta ao ruído.
-  if (!withinRateLimit(`confirmar:${ip}`, 20, 60 * 60)) {
+  if (!(await withinRateLimitOrPass(`confirmar:${ip}`, 20, 60 * 60))) {
     return NextResponse.json({ ok: false }, { status: 429 });
   }
 

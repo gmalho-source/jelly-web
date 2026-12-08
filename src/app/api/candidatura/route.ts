@@ -5,7 +5,7 @@ import { enviaEmail } from "@/lib/email";
 import { avisoDeCandidatura, cartaDeCandidatura, type Candidatura } from "@/lib/email-candidatura";
 import { absoluto } from "@/lib/email-aviso";
 import { isValidEmail, normalizeEmail } from "@/lib/billing/auth";
-import { withinRateLimit } from "@/lib/billing/store";
+import { withinRateLimitOrPass } from "@/lib/billing/store";
 import { envOr } from "@/lib/env";
 import { indicativoDe } from "@/lib/indicativos";
 
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
   }
 
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "desconhecido";
-  if (!withinRateLimit(`candidatura:${ip}`, 5, 60 * 60)) {
+  if (!(await withinRateLimitOrPass(`candidatura:${ip}`, 5, 60 * 60))) {
     return NextResponse.json({ ok: false }, { status: 429 });
   }
 

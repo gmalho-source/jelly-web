@@ -1,6 +1,7 @@
 import type { Localized } from "./types";
 import { agentesLeads } from "./agentes-leads";
 import { jellycare } from "./jellycare";
+import { posQuantico } from "./pos-quantico";
 
 /**
  * As páginas pilar, e o serviço debaixo do qual cada uma vive.
@@ -19,7 +20,9 @@ export type Pilar = {
   /** O slug português do serviço a que pertence. */
   servico: string;
   /** A rota, tal como o next-intl a conhece. */
-  rota: "/pre-qualificacao-leads-agentes-ia" | "/jellycare";
+  rota: "/pre-qualificacao-leads-agentes-ia" | "/jellycare" | "/teste-pos-quantico";
+  /** Como se chama a coisa no índice de pesquisa. Sem isto, é um guia. */
+  tipo?: Localized;
   eyebrow: Localized;
   titulo: Localized;
   resumo: Localized;
@@ -42,6 +45,15 @@ export const PILARES: Pilar[] = [
     titulo: jellycare.titulo,
     resumo: jellycare.abertura.titulo,
     cta: { pt: "Ver o JellyCARE", en: "See JellyCARE" },
+  },
+  {
+    servico: "tecnologia",
+    rota: "/teste-pos-quantico",
+    eyebrow: { pt: "Ferramenta", en: "Tool" },
+    titulo: posQuantico.titulo,
+    resumo: posQuantico.claim,
+    cta: { pt: "Testar um site", en: "Test a site" },
+    tipo: { pt: "ferramenta", en: "tool" },
   },
 ];
 

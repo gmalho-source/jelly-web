@@ -97,7 +97,7 @@ export async function entradasDaProcura(locale: Locale): Promise<SheetTile[]> {
     // O JellyCARE é um produto com nome: procura-se por ele, não pelo título
     // da página. O guia dos agentes é conhecido pelo título.
     label: pilar.rota === "/jellycare" ? "JellyCARE" : pilar.titulo[locale],
-    kind: pilar.rota === "/jellycare" ? (pt ? "manutenção" : "maintenance") : pt ? "guia" : "guide",
+    kind: pilar.tipo?.[locale] ?? (pilar.rota === "/jellycare" ? (pt ? "manutenção" : "maintenance") : pt ? "guia" : "guide"),
     href: url(pilar.rota),
     tone: "bg-slate",
     ordem: ORDEM.pagina,

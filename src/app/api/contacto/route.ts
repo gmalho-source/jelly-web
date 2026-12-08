@@ -8,7 +8,7 @@ import { indicativoDe } from "@/lib/indicativos";
 import { abreNegocio } from "@/lib/pipedrive";
 import { absoluto } from "@/lib/email-aviso";
 import { isValidEmail, normalizeEmail } from "@/lib/billing/auth";
-import { withinRateLimit } from "@/lib/billing/store";
+import { withinRateLimitOrPass } from "@/lib/billing/store";
 import { envOr } from "@/lib/env";
 import { pedeSubscricao } from "@/lib/pede-subscricao";
 import { CAMPOS_DE_ORIGEM, etiquetaNoPipedrive, NOME_DO_FORMULARIO, PEDIDOS, eFormulario, ePedido, fonteDe, origemDoFormulario, ROTULOS_DA_ORIGEM } from "@/lib/origem";
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
   }
 
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "desconhecido";
-  if (!withinRateLimit(`contacto:${ip}`, 5, 60 * 60)) {
+  if (!(await withinRateLimitOrPass(`contacto:${ip}`, 5, 60 * 60))) {
     return NextResponse.json({ ok: false }, { status: 429 });
   }
 
