@@ -1,0 +1,293 @@
+import tls from "node:tls";
+import { lookup } from "node:dns/promises";
+import { X509Certificate } from "node:crypto";
+import { falaVersao, grupoHibrido, type Versao } from "./aperto-de-mao";
+
+/**
+ * O que se mede num site, e como.
+ *
+ * Uma ligação a sério, feita com o `tls` do Node, dá a versão mais alta que o
+ * servidor fala, a cifra e os certificados. O resto pergunta-se à mão (ver
+ * `aperto-de-mao.ts`): se aceita a troca de chaves híbrida, e que versões
+ * antigas ainda tem ligadas. São quatro ou cinco ligações curtas por site, e é
+ * por isso que quem chama isto guarda o resultado um dia.
+ */
+
+export type ClasseDeChave = "pos-quantica" | "forte" | "fraca";
+
+export type Certificado = {
+  papel: "site" | "intermedio" | "raiz";
+  nome: string;
+  emissor: string;
+  /** «RSA 2048», «ECDSA P-256»: como se diz a quem pede um certificado. */
+  chave: string;
+  classe: ClasseDeChave;
+  de: string;
+  ate: string;
+};
+
+export type Medicao = {
+  dominio: string;
+  /** O nome do grupo híbrido que o servidor aceita, ou `null`. */
+  hibrida: string | null;
+  /** A troca clássica que a ligação de teste negociou, quando se sabe. */
+  troca: string | null;
+  tlsMax: Versao;
+  tlsMin: Versao;
+  cifra: string;
+  certificado: {
+    valido: boolean;
+    /** O código do OpenSSL quando não é válido (`CERT_HAS_EXPIRED`, …). */
+    erro: string | null;
+    chave: string;
+    classe: ClasseDeChave;
+    emissor: string;
+    de: string;
+    ate: string;
+    /** Do primeiro ao último dia de validade. */
+    dias: number;
+  };
+  cadeia: Certificado[];
+};
+
+export type Motivo = "dns" | "privado" | "sem-https";
+
+export class FalhaDeAnalise extends Error {
+  constructor(public motivo: Motivo) {
+    super(motivo);
+  }
+}
+
+/**
+ * Os endereços que não são a internet: redes privadas, a própria máquina, os
+ * blocos reservados. Um nome público pode apontar para um destes — é a forma
+ * clássica de pôr um servidor a espreitar a rede onde vive — e por isso o que
+ * se verifica é o endereço para onde se vai ligar, não o nome.
+ */
+export function enderecoPublico(ip: string): boolean {
+  const partes = ip.split(".").map(Number);
+  if (partes.length !== 4 || partes.some((p) => !Number.isInteger(p) || p < 0 || p > 255)) return false;
+  const [a, b, c] = partes;
+  if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+  if (a === 100 && b >= 64 && b <= 127) return false;
+  if (a === 169 && b === 254) return false;
+  if (a === 172 && b >= 16 && b <= 31) return false;
+  if (a === 192 && b === 168) return false;
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return false;
+  if (a === 198 && (b === 18 || b === 19)) return false;
+  if (a === 198 && b === 51 && c === 100) return false;
+  if (a === 203 && b === 0 && c === 113) return false;
+  return true;
+}
+
+async function enderecoDe(dominio: string): Promise<string> {
+  let enderecos: string[];
+  try {
+    // Só IPv4: é o que as funções da Vercel têm para sair.
+    enderecos = (await lookup(dominio, { family: 4, all: true })).map((e) => e.address);
+  } catch {
+    throw new FalhaDeAnalise("dns");
+  }
+  if (!enderecos.length) throw new FalhaDeAnalise("dns");
+  // Basta um endereço privado na lista para não se ir a nenhum: um nome que
+  // responde ora com um público ora com um privado está a tentar exactamente
+  // isto.
+  if (!enderecos.every(enderecoPublico)) throw new FalhaDeAnalise("privado");
+  return enderecos[0];
+}
+
+const VERSAO_DO_NODE: Record<string, Versao> = { "TLSv1.3": "1.3", "TLSv1.2": "1.2", "TLSv1.1": "1.1", TLSv1: "1.0" };
+
+const CURVAS: Record<string, [string, number]> = {
+  prime256v1: ["P-256", 256],
+  secp384r1: ["P-384", 384],
+  secp521r1: ["P-521", 521],
+};
+
+function chaveDe(certificado: X509Certificate): { chave: string; classe: ClasseDeChave } {
+  try {
+    const publica = certificado.publicKey;
+    const tipo = String(publica.asymmetricKeyType ?? "");
+    const detalhes = publica.asymmetricKeyDetails ?? {};
+    if (tipo === "rsa" || tipo === "rsa-pss") {
+      const bits = detalhes.modulusLength ?? 0;
+      return { chave: `RSA ${bits}`, classe: bits >= 2048 ? "forte" : "fraca" };
+    }
+    if (tipo === "ec") {
+      const [nome, bits] = CURVAS[detalhes.namedCurve ?? ""] ?? [detalhes.namedCurve ?? "?", 0];
+      return { chave: `ECDSA ${nome}`, classe: bits >= 256 ? "forte" : "fraca" };
+    }
+    if (tipo === "ed25519" || tipo === "ed448") return { chave: tipo === "ed25519" ? "Ed25519" : "Ed448", classe: "forte" };
+    // As assinaturas pós-quânticas da norma: ML-DSA e SLH-DSA.
+    if (/^(ml-dsa|slh-dsa)/.test(tipo)) return { chave: tipo.toUpperCase(), classe: "pos-quantica" };
+    return { chave: tipo ? tipo.toUpperCase() : "?", classe: "fraca" };
+  } catch {
+    // Um Node mais antigo do que o algoritmo não lê a chave. Não se adivinha.
+    return { chave: "?", classe: "forte" };
+  }
+}
+
+const primeiro = (valor: string | string[] | undefined) => (Array.isArray(valor) ? valor[0] : valor) ?? "";
+
+function cadeiaDe(folha: tls.DetailedPeerCertificate): Certificado[] {
+  const cadeia: Certificado[] = [];
+  const vistos = new Set<string>();
+  let atual: tls.DetailedPeerCertificate | undefined = folha;
+
+  // A raiz aponta para si própria como emissora: pára-se quando se repete.
+  while (atual?.raw && !vistos.has(atual.fingerprint256) && cadeia.length < 8) {
+    vistos.add(atual.fingerprint256);
+    const lido = new X509Certificate(atual.raw);
+    const nome = primeiro(atual.subject?.CN) || primeiro(atual.subject?.O);
+    const emissor = primeiro(atual.issuer?.O) || primeiro(atual.issuer?.CN);
+    const propria = lido.subject === lido.issuer;
+    cadeia.push({
+      papel: cadeia.length === 0 ? "site" : propria ? "raiz" : "intermedio",
+      nome,
+      emissor,
+      ...chaveDe(lido),
+      de: new Date(lido.validFrom).toISOString(),
+      ate: new Date(lido.validTo).toISOString(),
+    });
+    atual = atual.issuerCertificate;
+  }
+  return cadeia;
+}
+
+type Ligacao = {
+  protocolo: Versao;
+  cifra: string;
+  troca: string | null;
+  valido: boolean;
+  erro: string | null;
+  cadeia: Certificado[];
+};
+
+/**
+ * A ligação a sério. Não recusa certificados inválidos nem versões antigas: o
+ * que se quer é ler o que lá está, incluindo o que está mal, e não desistir à
+ * primeira coisa que um browser recusaria.
+ */
+function liga(ip: string, dominio: string, porta: number): Promise<Ligacao> {
+  return new Promise((resolve, reject) => {
+    const ligacao = tls.connect({
+      host: ip,
+      port: porta,
+      servername: dominio,
+      rejectUnauthorized: false,
+      minVersion: "TLSv1",
+      ciphers: "DEFAULT:@SECLEVEL=0",
+    });
+    const falha = () => {
+      ligacao.destroy();
+      reject(new FalhaDeAnalise("sem-https"));
+    };
+    ligacao.setTimeout(7000, falha);
+    ligacao.once("error", falha);
+    ligacao.once("secureConnect", () => {
+      try {
+        const folha = ligacao.getPeerCertificate(true);
+        const efemera = ligacao.getEphemeralKeyInfo() as { name?: string; type?: string };
+        const protocolo = VERSAO_DO_NODE[ligacao.getProtocol() ?? ""];
+        if (!protocolo || !folha?.raw) return falha();
+        resolve({
+          protocolo,
+          cifra: ligacao.getCipher().standardName ?? ligacao.getCipher().name,
+          troca: efemera?.name ?? efemera?.type ?? null,
+          valido: ligacao.authorized,
+          erro: ligacao.authorized ? null : String(ligacao.authorizationError ?? "") || null,
+          cadeia: cadeiaDe(folha),
+        });
+        ligacao.end();
+      } catch {
+        falha();
+      }
+    });
+  });
+}
+
+/**
+ * A segunda opinião. Quando a pergunta feita à mão diz que não, e o Node onde
+ * isto corre conhece o grupo, faz-se a ligação inteira com ele antes de o
+ * escrever: um «não» errado no critério que mais pesa é o pior engano que esta
+ * página pode cometer.
+ */
+function confirmaHibrida(ip: string, dominio: string, porta: number): Promise<string | null> {
+  const GRUPO = "X25519MLKEM768";
+  return new Promise((resolve) => {
+    let ligacao: tls.TLSSocket;
+    try {
+      ligacao = tls.connect({
+        host: ip,
+        port: porta,
+        servername: dominio,
+        rejectUnauthorized: false,
+        minVersion: "TLSv1.3",
+        ecdhCurve: GRUPO,
+      });
+    } catch {
+      // O OpenSSL deste Node não conhece o grupo: fica a primeira resposta.
+      return resolve(null);
+    }
+    const nao = () => {
+      ligacao.destroy();
+      resolve(null);
+    };
+    ligacao.setTimeout(5000, nao);
+    ligacao.once("error", nao);
+    ligacao.once("secureConnect", () => {
+      ligacao.end();
+      resolve(GRUPO);
+    });
+  });
+}
+
+const ORDEM: Versao[] = ["1.0", "1.1", "1.2", "1.3"];
+
+export async function analisa(
+  dominio: string,
+  // Só os testes passam isto: um servidor na própria máquina, numa porta sua.
+  local?: { ip: string; porta: number },
+): Promise<Medicao> {
+  const ip = local?.ip ?? (await enderecoDe(dominio));
+  const porta = local?.porta ?? 443;
+
+  const principal = await liga(ip, dominio, porta);
+  const folha = principal.cadeia[0];
+  if (!folha) throw new FalhaDeAnalise("sem-https");
+
+  // As versões abaixo da que se negociou, e a troca híbrida — que só existe no
+  // TLS 1.3 —, perguntam-se ao mesmo tempo.
+  const abaixo = ORDEM.filter((v) => ORDEM.indexOf(v) < ORDEM.indexOf(principal.protocolo)) as Exclude<Versao, "1.3">[];
+  const [hibrida, ...fala] = await Promise.all([
+    principal.protocolo === "1.3"
+      ? grupoHibrido(ip, dominio, porta).then((grupo) => grupo ?? confirmaHibrida(ip, dominio, porta))
+      : Promise.resolve(null),
+    ...abaixo.map((versao) => falaVersao(ip, dominio, versao, porta)),
+  ]);
+  const tlsMin = abaixo.find((_, i) => fala[i]) ?? principal.protocolo;
+
+  const dias = Math.round((Date.parse(folha.ate) - Date.parse(folha.de)) / 86_400_000);
+
+  return {
+    dominio,
+    hibrida,
+    // Com o OpenSSL novo, a ligação de teste pode ela própria negociar o grupo
+    // híbrido. O nome clássico só interessa quando não há híbrido.
+    troca: hibrida ? null : principal.troca,
+    tlsMax: principal.protocolo,
+    tlsMin,
+    cifra: principal.cifra,
+    certificado: {
+      valido: principal.valido,
+      erro: principal.erro,
+      chave: folha.chave,
+      classe: folha.classe,
+      emissor: folha.emissor,
+      de: folha.de,
+      ate: folha.ate,
+      dias,
+    },
+    cadeia: principal.cadeia,
+  };
+}

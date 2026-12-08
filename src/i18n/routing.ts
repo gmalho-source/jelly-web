@@ -40,6 +40,10 @@ export const routing = defineRouting({
     // endereço de raiz e o mesmo nas duas línguas, porque uma marca não se
     // traduz. Vive debaixo da Tecnologia, e quem o diz são as migalhas.
     "/jellycare": { pt: "/jellycare", en: "/jellycare" },
+    // O teste pós-quântico: uma ferramenta pública, com endereço de raiz como as
+    // outras páginas que se mandam por link. O resultado de um site partilha-se
+    // com `?site=…` no fim.
+    "/teste-pos-quantico": { pt: "/teste-pos-quantico", en: "/post-quantum-test" },
     // As landing pages das campanhas pagas: só em português e fora do Google.
     // O endereço é o mesmo nas duas línguas para o next-intl não reclamar; a
     // versão inglesa não existe (404).
