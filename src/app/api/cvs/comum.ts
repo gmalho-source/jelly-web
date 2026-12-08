@@ -5,7 +5,7 @@ import config from "@/../payload.config";
 import { enviaEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { isValidEmail, normalizeEmail } from "@/lib/billing/auth";
-import { withinRateLimit } from "@/lib/billing/store";
+import { withinRateLimitOrPass } from "@/lib/billing/store";
 import { leituraEscrita, lerCurriculo } from "@/lib/cv-leitura";
 import { pedeConfirmacao } from "@/lib/pede-confirmacao";
 
@@ -273,7 +273,7 @@ async function trata(item: Item, caixa: string): Promise<string> {
 
   // Um travão, não uma tranca: vinte por hora chega para o trabalho de uma
   // equipa e não chega para inundar a base de dados a quem descubra o endereço.
-  if (!withinRateLimit("cvs:entrada", 20, 60 * 60)) {
+  if (!(await withinRateLimitOrPass("cvs:entrada", 20, 60 * 60))) {
     console.warn("[cvs] travado: mais de vinte reenvios na última hora");
     return "demasiados";
   }

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { pedeSubscricao } from "@/lib/pede-subscricao";
 import { bilheteLido, emSilencio, guardaNoBrevo } from "@/lib/subscricao";
 import { isValidEmail, normalizeEmail } from "@/lib/billing/auth";
-import { withinRateLimit } from "@/lib/billing/store";
+import { withinRateLimitOrPass } from "@/lib/billing/store";
 
 export const runtime = "nodejs";
 
@@ -18,7 +18,7 @@ export const runtime = "nodejs";
  */
 export async function POST(request: NextRequest) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "desconhecido";
-  if (!withinRateLimit(`subscrever:${ip}`, 10, 60 * 60)) {
+  if (!(await withinRateLimitOrPass(`subscrever:${ip}`, 10, 60 * 60))) {
     return NextResponse.json({ ok: false }, { status: 429 });
   }
 

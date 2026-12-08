@@ -85,3 +85,25 @@ export async function withinRateLimit(key: string, limit: number, windowSeconds:
   await payload.update({ collection: ATTEMPTS, id: doc.id, data: { count: doc.count + 1 }, overrideAccess: true });
   return true;
 }
+
+/**
+ * O mesmo travão, para os formulários públicos: se a contagem falhar, o pedido
+ * passa.
+ *
+ * Num link de faturação, não conseguir contar é razão para parar — o que está
+ * atrás da porta é dinheiro. Num formulário de contacto é ao contrário: a base
+ * de dados em baixo durante um minuto não pode ser um cliente a ver «erro» ao
+ * enviar uma mensagem. Fica o registo, e o pedido segue.
+ *
+ * É `async` e tem de se esperar por ela. Seis rotas chamaram a de cima sem
+ * `await` durante meses: uma promessa é sempre verdadeira, o `if` nunca
+ * entrava, e o limite não limitava nada.
+ */
+export async function withinRateLimitOrPass(key: string, limit: number, windowSeconds: number): Promise<boolean> {
+  try {
+    return await withinRateLimit(key, limit, windowSeconds);
+  } catch (error) {
+    console.error(`[travão] não contou o pedido de ${key.split(":")[0]}`, error);
+    return true;
+  }
+}
