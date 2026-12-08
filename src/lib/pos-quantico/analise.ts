@@ -39,6 +39,11 @@ export type Medicao = {
     valido: boolean;
     /** O código do OpenSSL quando não é válido (`CERT_HAS_EXPIRED`, …). */
     erro: string | null;
+    /**
+     * O certificado está em dia e é deste domínio, mas a cadeia que o servidor
+     * enviou não chega a uma autoridade conhecida. Não é o mesmo que inválido.
+     */
+    cadeiaIncompleta: boolean;
     chave: string;
     classe: ClasseDeChave;
     emissor: string;
@@ -154,12 +159,44 @@ function cadeiaDe(folha: tls.DetailedPeerCertificate): Certificado[] {
   return cadeia;
 }
 
+/*
+ * Os três códigos com que o OpenSSL diz «não encontrei quem assinou isto». O
+ * caso comum é o servidor não enviar o certificado intermédio — e aí o Chrome,
+ * o Edge e o Safari vão buscá-lo pelo endereço que o próprio certificado traz
+ * e abrem o site sem aviso. O Node não vai, e por isso o «não autorizado» dele
+ * não é, sozinho, o que um visitante vê.
+ */
+const SEM_EMISSOR = new Set([
+  "UNABLE_TO_GET_ISSUER_CERT",
+  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+]);
+
+/**
+ * Falta só o elo, ou falta mais? O OpenSSL dá um erro por certificado, e uma
+ * cadeia por fechar pode tapar um prazo vencido ou um nome que não é o do
+ * site. Essas duas coisas conferem-se aqui, à mão, antes de se dizer que o
+ * problema é só a cadeia.
+ */
+function soFaltaACadeia(erro: string | null, folha: Buffer, dominio: string): boolean {
+  if (!erro || !SEM_EMISSOR.has(erro)) return false;
+  try {
+    const lido = new X509Certificate(folha);
+    const agora = Date.now();
+    if (agora < Date.parse(lido.validFrom) || agora > Date.parse(lido.validTo)) return false;
+    return lido.checkHost(dominio) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
 type Ligacao = {
   protocolo: Versao;
   cifra: string;
   troca: string | null;
   valido: boolean;
   erro: string | null;
+  cadeiaIncompleta: boolean;
   cadeia: Certificado[];
 };
 
@@ -190,12 +227,14 @@ function liga(ip: string, dominio: string, porta: number): Promise<Ligacao> {
         const efemera = ligacao.getEphemeralKeyInfo() as { name?: string; type?: string };
         const protocolo = VERSAO_DO_NODE[ligacao.getProtocol() ?? ""];
         if (!protocolo || !folha?.raw) return falha();
+        const erro = ligacao.authorized ? null : String(ligacao.authorizationError ?? "") || null;
         resolve({
           protocolo,
           cifra: ligacao.getCipher().standardName ?? ligacao.getCipher().name,
           troca: efemera?.name ?? efemera?.type ?? null,
           valido: ligacao.authorized,
-          erro: ligacao.authorized ? null : String(ligacao.authorizationError ?? "") || null,
+          erro,
+          cadeiaIncompleta: soFaltaACadeia(erro, folha.raw, dominio),
           cadeia: cadeiaDe(folha),
         });
         ligacao.end();
@@ -281,6 +320,7 @@ export async function analisa(
     certificado: {
       valido: principal.valido,
       erro: principal.erro,
+      cadeiaIncompleta: principal.cadeiaIncompleta,
       chave: folha.chave,
       classe: folha.classe,
       emissor: folha.emissor,

@@ -222,6 +222,7 @@ function Resposta({
   const estado = (chave: Criterio["chave"]) => criterios.find((c) => c.chave === chave)?.estado;
   const pedidos = [
     estado("certificado") === "invalido" || estado("certificado") === "fraco" ? copy.mensagem.pedidos.certificado : null,
+    estado("certificado") === "cadeia-incompleta" ? copy.mensagem.pedidos.cadeia : null,
     estado("chaves") === "sem-tls13" ? copy.mensagem.pedidos.tls13 : null,
     estado("chaves") !== "hibrida" ? copy.mensagem.pedidos.hibrida : null,
     ["antigas-ligadas", "tls12-e-antigas", "so-antigas"].includes(estado("versoes") ?? "") ? copy.mensagem.pedidos.antigas : null,

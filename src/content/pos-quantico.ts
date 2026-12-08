@@ -211,10 +211,20 @@ export const posQuantico = {
               en: "Ask for a new certificate, with a 2048-bit RSA or an ECDSA P-256 key.",
             },
           },
+          "cadeia-incompleta": {
+            frase: {
+              pt: "Não conseguimos seguir a cadeia deste certificado até uma autoridade reconhecida. O mais comum é o servidor não enviar o certificado intermédio: o Chrome, o Edge e o Safari vão buscá-lo sozinhos e abrem o site sem aviso, mas outros programas — aplicações, integrações, pagamentos — recusam a ligação.",
+              en: "We could not follow this certificate's chain to a recognised authority. Most often the server is not sending the intermediate certificate: Chrome, Edge and Safari fetch it themselves and open the site without a warning, but other software — apps, integrations, payments — refuses the connection.",
+            },
+            acao: {
+              pt: "Peça para instalar a cadeia completa do certificado, com o intermédio.",
+              en: "Ask for the full certificate chain to be installed, intermediate included.",
+            },
+          },
           invalido: {
             frase: {
-              pt: "Os browsers não confiam neste certificado: está fora de prazo, é de outro domínio, ou falta-lhe um elo da cadeia. Quem visita o site vê um aviso de segurança.",
-              en: "Browsers do not trust this certificate: it has expired, belongs to another domain, or a link in its chain is missing. Visitors see a security warning.",
+              pt: "Os browsers não confiam neste certificado: está fora de prazo, é de outro domínio, ou foi assinado pelo próprio servidor. Quem visita o site vê um aviso de segurança.",
+              en: "Browsers do not trust this certificate: it has expired, belongs to another domain, or was signed by the server itself. Visitors see a security warning.",
             },
             acao: {
               pt: "Isto resolve-se antes de tudo o resto: um certificado válido para este domínio.",
@@ -285,6 +295,10 @@ export const posQuantico = {
         certificado: {
           pt: "emitir um certificado válido para este domínio, com chave RSA de 2048 bits ou ECDSA P-256",
           en: "issue a valid certificate for this domain, with a 2048-bit RSA or an ECDSA P-256 key",
+        },
+        cadeia: {
+          pt: "instalar a cadeia completa do certificado, com o certificado intermédio",
+          en: "install the full certificate chain, including the intermediate certificate",
         },
         renovacao: {
           pt: "passar o certificado a renovação automática, de 90 em 90 dias",

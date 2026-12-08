@@ -44,6 +44,7 @@ export type Estado =
   | "pos-quantico"
   | "classico"
   | "fraco"
+  | "cadeia-incompleta"
   | "invalido"
   // validade
   | "curta"
@@ -106,16 +107,26 @@ export function pontua(medicao: Medicao, medidoEm = new Date()): Resultado {
     medido: tlsMin === tlsMax ? `TLS ${tlsMax}` : `TLS ${tlsMin} – ${tlsMax}`,
   };
 
+  /*
+   * A cadeia incompleta não é o certificado inválido. Os browsers grandes vão
+   * buscar o elo que falta e abrem o site; quem recusa são os programas que
+   * não o fazem. Vale metade de uma chave sólida, e o que se pede ao alojamento
+   * é a cadeia, não um certificado novo. Uma chave fraca passa à frente: essa
+   * só se resolve com outro certificado, e outro certificado traz a cadeia.
+   */
+  const incompleta = !certificado.valido && certificado.cadeiaIncompleta;
   const doCertificado: Criterio = {
     chave: "certificado",
     maximo: 15,
-    ...(!certificado.valido
+    ...(!certificado.valido && !incompleta
       ? { pontos: 0, estado: "invalido" as const }
-      : certificado.classe === "pos-quantica"
-        ? { pontos: 15, estado: "pos-quantico" as const }
-        : certificado.classe === "forte"
-          ? { pontos: 10, estado: "classico" as const }
-          : { pontos: 0, estado: "fraco" as const }),
+      : certificado.classe === "fraca"
+        ? { pontos: 0, estado: "fraco" as const }
+        : incompleta
+          ? { pontos: 5, estado: "cadeia-incompleta" as const }
+          : certificado.classe === "pos-quantica"
+            ? { pontos: 15, estado: "pos-quantico" as const }
+            : { pontos: 10, estado: "classico" as const }),
     medido: certificado.chave,
   };
 
@@ -140,11 +151,17 @@ export function pontua(medicao: Medicao, medidoEm = new Date()): Resultado {
   const criterios = [chaves, versoes, doCertificado, validade];
   const total = criterios.reduce((soma, c) => soma + c.pontos, 0);
 
-  // Sem a troca híbrida a conta fica hoje nos 45, e é de propósito: um site
-  // que não a tem não está «a caminho», está por preparar. E um certificado
-  // que os browsers recusam tira o «preparado» a qualquer nota.
+  /*
+   * «A meio caminho» diz, por extenso, que a troca de chaves já é
+   * pós-quântica, e por isso pede-a, não a deduz da soma. Com os certificados
+   * de hoje a conta sem ela fica nos 45; com um certificado pós-quântico
+   * chegava aos 50 e passava a fasquia sem ter a parte que mais pesa.
+   *
+   * E o «preparado» pede um certificado que se conseguiu verificar até ao fim:
+   * nem recusado, nem com a cadeia por fechar.
+   */
   const veredicto: Veredicto =
-    total >= 80 && certificado.valido ? "preparado" : total >= 50 ? "a-caminho" : "por-preparar";
+    total >= 80 && certificado.valido ? "preparado" : hibrida && total >= 50 ? "a-caminho" : "por-preparar";
 
   return { dominio: medicao.dominio, medidoEm: medidoEm.toISOString(), total, veredicto, criterios, medicao };
 }
