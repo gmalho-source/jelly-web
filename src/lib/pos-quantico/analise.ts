@@ -172,19 +172,41 @@ const SEM_EMISSOR = new Set([
   "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
 ]);
 
+/** O último certificado que o servidor enviou: aquele a quem falta o emissor. */
+function ultimoDe(folha: tls.DetailedPeerCertificate): tls.DetailedPeerCertificate {
+  const vistos = new Set<string>();
+  let atual = folha;
+  while (atual.issuerCertificate?.raw && !vistos.has(atual.fingerprint256) && vistos.size < 8) {
+    vistos.add(atual.fingerprint256);
+    atual = atual.issuerCertificate;
+  }
+  return atual;
+}
+
 /**
  * Falta só o elo, ou falta mais? O OpenSSL dá um erro por certificado, e uma
  * cadeia por fechar pode tapar um prazo vencido ou um nome que não é o do
  * site. Essas duas coisas conferem-se aqui, à mão, antes de se dizer que o
  * problema é só a cadeia.
+ *
+ * E o elo tem de ter onde ser buscado: um browser só completa a cadeia se o
+ * último certificado disser em que endereço está quem o assinou. Sem essa
+ * morada não há nada que ir buscar, e quem visita vê mesmo o aviso.
+ *
+ * Fica um caso que daqui não se separa: a autoridade privada que publica a
+ * morada. Separá-lo era ir buscar o emissor a um endereço escolhido pelo site
+ * que se está a medir, e esta página não faz pedidos a endereços que não
+ * escolheu. A frase do resultado diz a quem a lê como tirar a dúvida.
  */
-function soFaltaACadeia(erro: string | null, folha: Buffer, dominio: string): boolean {
+function soFaltaACadeia(erro: string | null, folha: tls.DetailedPeerCertificate, dominio: string): boolean {
   if (!erro || !SEM_EMISSOR.has(erro)) return false;
   try {
-    const lido = new X509Certificate(folha);
+    const lido = new X509Certificate(folha.raw);
     const agora = Date.now();
     if (agora < Date.parse(lido.validFrom) || agora > Date.parse(lido.validTo)) return false;
-    return lido.checkHost(dominio) !== undefined;
+    if (lido.checkHost(dominio) === undefined) return false;
+    const morada = new X509Certificate(ultimoDe(folha).raw).infoAccess ?? "";
+    return /CA Issuers - URI:https?:\/\//i.test(morada);
   } catch {
     return false;
   }
@@ -234,7 +256,7 @@ function liga(ip: string, dominio: string, porta: number): Promise<Ligacao> {
           troca: efemera?.name ?? efemera?.type ?? null,
           valido: ligacao.authorized,
           erro,
-          cadeiaIncompleta: soFaltaACadeia(erro, folha.raw, dominio),
+          cadeiaIncompleta: soFaltaACadeia(erro, folha, dominio),
           cadeia: cadeiaDe(folha),
         });
         ligacao.end();

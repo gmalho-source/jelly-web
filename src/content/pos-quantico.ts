@@ -213,12 +213,12 @@ export const posQuantico = {
           },
           "cadeia-incompleta": {
             frase: {
-              pt: "Não conseguimos seguir a cadeia deste certificado até uma autoridade reconhecida. O mais comum é o servidor não enviar o certificado intermédio: o Chrome, o Edge e o Safari vão buscá-lo sozinhos e abrem o site sem aviso, mas outros programas — aplicações, integrações, pagamentos — recusam a ligação.",
-              en: "We could not follow this certificate's chain to a recognised authority. Most often the server is not sending the intermediate certificate: Chrome, Edge and Safari fetch it themselves and open the site without a warning, but other software — apps, integrations, payments — refuses the connection.",
+              pt: "Não conseguimos seguir a cadeia deste certificado até uma autoridade reconhecida. Quase sempre é o servidor que não envia o certificado intermédio: o Chrome, o Edge e o Safari vão buscá-lo sozinhos e abrem o site sem aviso, mas outros programas — aplicações, integrações, pagamentos — recusam a ligação. Se o site lhe abre com um aviso de segurança, o caso é outro: o certificado vem de uma autoridade que os browsers não conhecem.",
+              en: "We could not follow this certificate's chain to a recognised authority. Nearly always the server is not sending the intermediate certificate: Chrome, Edge and Safari fetch it themselves and open the site without a warning, but other software — apps, integrations, payments — refuses the connection. If the site opens with a security warning for you, it is the other case: the certificate comes from an authority browsers do not know.",
             },
             acao: {
-              pt: "Peça para instalar a cadeia completa do certificado, com o intermédio.",
-              en: "Ask for the full certificate chain to be installed, intermediate included.",
+              pt: "Peça para instalar a cadeia completa do certificado, com o intermédio. Se o site abre com aviso, peça um certificado novo, de uma autoridade pública.",
+              en: "Ask for the full certificate chain to be installed, intermediate included. If the site opens with a warning, ask for a new certificate from a public authority.",
             },
           },
           invalido: {
