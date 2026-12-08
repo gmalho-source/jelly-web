@@ -91,6 +91,10 @@ export function pontua(medicao: Medicao, medidoEm = new Date()): Resultado {
    * que fala do 1.0 ao 1.2 não é um servidor que os browsers abandonaram: o
    * 1.2 funciona em todos. Tem dois defeitos — falta-lhe o 1.3 e sobram-lhe as
    * antigas — e fica abaixo de quem tem só um deles.
+   *
+   * Dos dois defeitos, as antigas ligadas pesam mais: ficar-se pelo 1.2 é não
+   * ter chegado ainda, aceitar o 1.0 é ter uma falha conhecida aberta hoje.
+   * Por isso valem cinco pontos e não dez, e tiram o «preparado» lá em baixo.
    */
   const versoes: Criterio = {
     chave: "versoes",
@@ -98,12 +102,12 @@ export function pontua(medicao: Medicao, medidoEm = new Date()): Resultado {
     ...(tem13 && !antiga(tlsMin)
       ? { pontos: 20, estado: "modernas" as const }
       : tem13
-        ? { pontos: 10, estado: "antigas-ligadas" as const }
+        ? { pontos: 5, estado: "antigas-ligadas" as const }
         : antiga(tlsMax)
           ? { pontos: 0, estado: "so-antigas" as const }
           : !antiga(tlsMin)
             ? { pontos: 10, estado: "so-tls12" as const }
-            : { pontos: 5, estado: "tls12-e-antigas" as const }),
+            : { pontos: 0, estado: "tls12-e-antigas" as const }),
     medido: tlsMin === tlsMax ? `TLS ${tlsMax}` : `TLS ${tlsMin} – ${tlsMax}`,
   };
 
@@ -158,10 +162,16 @@ export function pontua(medicao: Medicao, medidoEm = new Date()): Resultado {
    * chegava aos 50 e passava a fasquia sem ter a parte que mais pesa.
    *
    * E o «preparado» pede um certificado que se conseguiu verificar até ao fim:
-   * nem recusado, nem com a cadeia por fechar.
+   * nem recusado, nem com a cadeia por fechar. Pede também que as versões
+   * antigas estejam desligadas: não se diz «preparado» para o que vem a um
+   * servidor que ainda aceita o que foi retirado em 2021.
    */
   const veredicto: Veredicto =
-    total >= 80 && certificado.valido ? "preparado" : hibrida && total >= 50 ? "a-caminho" : "por-preparar";
+    total >= 80 && certificado.valido && !antiga(tlsMin)
+      ? "preparado"
+      : hibrida && total >= 50
+        ? "a-caminho"
+        : "por-preparar";
 
   return { dominio: medicao.dominio, medidoEm: medidoEm.toISOString(), total, veredicto, criterios, medicao };
 }

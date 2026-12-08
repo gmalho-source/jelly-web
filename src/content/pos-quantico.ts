@@ -152,8 +152,8 @@ export const posQuantico = {
           },
           "antigas-ligadas": {
             frase: {
-              pt: "O TLS 1.3 está ligado, mas o servidor ainda aceita o 1.0 ou o 1.1 — versões retiradas em 2021, com falhas conhecidas. É um defeito de hoje, com ou sem computadores quânticos.",
-              en: "TLS 1.3 is on, but the server still accepts 1.0 or 1.1 — versions retired in 2021, with known flaws. That is a problem today, quantum computers or not.",
+              pt: "O TLS 1.3 está ligado, mas o servidor ainda aceita o 1.0 ou o 1.1 — versões retiradas em 2021, com falhas conhecidas. É um defeito de hoje, com ou sem computadores quânticos, e enquanto lá estiver o site não chega a «Preparado».",
+              en: "TLS 1.3 is on, but the server still accepts 1.0 or 1.1 — versions retired in 2021, with known flaws. That is a problem today, quantum computers or not, and while it is there the site does not reach “Ready”.",
             },
             acao: { pt: "Peça para desligar o TLS 1.0 e o 1.1.", en: "Ask for TLS 1.0 and 1.1 to be switched off." },
           },
