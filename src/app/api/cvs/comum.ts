@@ -271,13 +271,6 @@ async function trata(item: Item, caixa: string): Promise<string> {
     `[cvs] aceite de ${de}, por ${prova.razao} ·· recebido: ${cabecalho(item.Headers, "received").slice(0, 200) || "nada"}`,
   );
 
-  // Um travão, não uma tranca: vinte por hora chega para o trabalho de uma
-  // equipa e não chega para inundar a base de dados a quem descubra o endereço.
-  if (!(await withinRateLimitOrPass("cvs:entrada", 20, 60 * 60))) {
-    console.warn("[cvs] travado: mais de vinte reenvios na última hora");
-    return "demasiados";
-  }
-
   const payload = await getPayload({ config });
 
   // O mesmo email outra vez não é um reenvio novo. O Brevo volta a entregar o
@@ -307,6 +300,25 @@ async function trata(item: Item, caixa: string): Promise<string> {
     // Não trava nada — a ficha já está feita — mas fica escrito.
     if (!saiu.ok) console.error(`[cvs] a resposta a ${de} não saiu: ${saiu.erro ?? "sem razão"}`);
   };
+
+  /*
+   * Um travão, não uma tranca: vinte por hora chega para o trabalho de uma
+   * equipa e não chega para inundar a base de dados a quem descubra o endereço.
+   *
+   * Está aqui em baixo, e não à entrada, por duas razões. Depois do «repetido»,
+   * para as entregas que o Brevo repete não gastarem a conta de quem reenvia
+   * currículos a sério. E depois do `responde`, porque o Brevo já ouviu «sim»
+   * e não volta a tentar: um currículo travado sem aviso era um currículo
+   * perdido, com o colega convencido de que tinha entrado.
+   */
+  if (!(await withinRateLimitOrPass("cvs:entrada", 20, 60 * 60))) {
+    console.warn(`[cvs] travado: mais de vinte reenvios na última hora (de ${de})`);
+    await responde(
+      "Esse currículo não entrou",
+      "Na última hora chegaram mais de vinte currículos por esta entrada, que é o limite dela, e o teu reenvio não foi guardado.\n\nVolta a reencaminhá-lo daqui a uma hora, ou cria já a ficha no painel e usa o botão «Ler um CV».",
+    );
+    return "demasiados";
+  }
 
   const anexos = (item.Attachments ?? []).filter((a) => DOCUMENTOS.test(String(a.ContentType ?? a.Name ?? "")));
   const anexo = anexos.find((a) => PDF.test(String(a.ContentType ?? a.Name ?? ""))) ?? anexos[0];

@@ -38,6 +38,7 @@ export type Estado =
   | "modernas"
   | "antigas-ligadas"
   | "so-tls12"
+  | "tls12-e-antigas"
   | "so-antigas"
   // certificado
   | "pos-quantico"
@@ -84,6 +85,12 @@ export function pontua(medicao: Medicao, medidoEm = new Date()): Resultado {
     medido: hibrida ?? troca ?? "—",
   };
 
+  /*
+   * «Só antigas» é o que a versão mais alta diz, não a mais baixa. Um servidor
+   * que fala do 1.0 ao 1.2 não é um servidor que os browsers abandonaram: o
+   * 1.2 funciona em todos. Tem dois defeitos — falta-lhe o 1.3 e sobram-lhe as
+   * antigas — e fica abaixo de quem tem só um deles.
+   */
   const versoes: Criterio = {
     chave: "versoes",
     maximo: 20,
@@ -91,9 +98,11 @@ export function pontua(medicao: Medicao, medidoEm = new Date()): Resultado {
       ? { pontos: 20, estado: "modernas" as const }
       : tem13
         ? { pontos: 10, estado: "antigas-ligadas" as const }
-        : !antiga(tlsMin)
-          ? { pontos: 10, estado: "so-tls12" as const }
-          : { pontos: 0, estado: "so-antigas" as const }),
+        : antiga(tlsMax)
+          ? { pontos: 0, estado: "so-antigas" as const }
+          : !antiga(tlsMin)
+            ? { pontos: 10, estado: "so-tls12" as const }
+            : { pontos: 5, estado: "tls12-e-antigas" as const }),
     medido: tlsMin === tlsMax ? `TLS ${tlsMax}` : `TLS ${tlsMin} – ${tlsMax}`,
   };
 

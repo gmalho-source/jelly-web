@@ -164,6 +164,16 @@ export const posQuantico = {
             },
             acao: { pt: "Peça para ligar o TLS 1.3.", en: "Ask for TLS 1.3 to be switched on." },
           },
+          "tls12-e-antigas": {
+            frase: {
+              pt: "O servidor fica-se pelo TLS 1.2 e ainda aceita o 1.0 ou o 1.1. Os visitantes entram, porque o 1.2 funciona em todos os browsers, mas faltam duas coisas: a versão que permite a troca pós-quântica, e desligar as que têm falhas conhecidas.",
+              en: "The server stops at TLS 1.2 and still accepts 1.0 or 1.1. Visitors get in, because 1.2 works in every browser, but two things are missing: the version that allows the post-quantum exchange, and switching off the ones with known flaws.",
+            },
+            acao: {
+              pt: "Peça para ligar o TLS 1.3 e desligar o 1.0 e o 1.1.",
+              en: "Ask for TLS 1.3 to be switched on, and 1.0 and 1.1 off.",
+            },
+          },
           "so-antigas": {
             frase: {
               pt: "O servidor só fala versões do TLS que os browsers já abandonaram. Muitos visitantes nem chegam a entrar.",

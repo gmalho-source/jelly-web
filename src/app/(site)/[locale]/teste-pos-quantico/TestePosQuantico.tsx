@@ -165,7 +165,7 @@ export function TestePosQuantico({
                   {copy.formulario.erros[estado.erro]}
                 </p>
               ) : aMedir ? (
-                <p className="text-fg motion-safe:animate-pulse">
+                <p className="text-fg">
                   {copy.formulario.aMedir.replace("{dominio}", estado.dominio)}
                 </p>
               ) : (
@@ -224,7 +224,7 @@ function Resposta({
     estado("certificado") === "invalido" || estado("certificado") === "fraco" ? copy.mensagem.pedidos.certificado : null,
     estado("chaves") === "sem-tls13" ? copy.mensagem.pedidos.tls13 : null,
     estado("chaves") !== "hibrida" ? copy.mensagem.pedidos.hibrida : null,
-    estado("versoes") === "antigas-ligadas" || estado("versoes") === "so-antigas" ? copy.mensagem.pedidos.antigas : null,
+    ["antigas-ligadas", "tls12-e-antigas", "so-antigas"].includes(estado("versoes") ?? "") ? copy.mensagem.pedidos.antigas : null,
     estado("validade") !== "curta" ? copy.mensagem.pedidos.renovacao : null,
   ].filter((pedido): pedido is string => Boolean(pedido));
   const mensagem = [
