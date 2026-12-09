@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CampoQuantico } from "@/components/CampoQuantico";
 import type { CopyDoTeste } from "@/content/pos-quantico";
 import { pushEvent } from "@/lib/gtm";
 import { dominioDe } from "@/lib/pos-quantico/dominio";
@@ -16,8 +17,8 @@ type Estado =
  * O teste: a caixa onde se escreve o endereço, e o resultado por baixo.
  *
  * O topo e o resultado vivem no mesmo componente porque são a mesma conversa —
- * pergunta-se em cima, responde-se em baixo, e «testar outro site» devolve o
- * cursor à caixa.
+ * pergunta-se em cima, responde-se em baixo, e «testar novo site» limpa as duas
+ * coisas e devolve o cursor à caixa.
  *
  * O endereço testado fica escrito no URL (`?site=…`). É o que faz do resultado
  * uma coisa que se manda a alguém: quem abre o link vê o teste a correr para
@@ -95,20 +96,29 @@ export function TestePosQuantico({
     resposta.current?.scrollIntoView({ behavior: calmo ? "auto" : "smooth", block: "start" });
   }, [fase]);
 
-  const outro = () => {
+  // Começar de novo: a caixa vazia, o resultado fora, o endereço sem o site.
+  // Sobe a vez, para um teste que ainda esteja a caminho não voltar a escrever.
+  const novo = () => {
+    vez.current++;
+    setValor("");
+    setEstado({ fase: "parado" });
+    const endereco = new URL(window.location.href);
+    endereco.searchParams.delete("site");
+    window.history.replaceState(null, "", endereco);
     caixa.current?.scrollIntoView({ block: "center" });
     caixa.current?.focus();
-    caixa.current?.select();
   };
 
   const aMedir = estado.fase === "a-medir";
 
   return (
     <>
-      {/* O topo. Sem fotografia nem vídeo: o assunto desta página é a caixa, e
-          tudo o que se mexesse por trás dela competia com ela. As medidas são
-          as do `ServiceHero`, para o título cair no sítio onde cai nas outras. */}
+      {/* O topo. Sem fotografia nem vídeo: o assunto desta página é a caixa.
+          Por trás fica só a grelha do `CampoQuantico`, parada até o rato lhe
+          passar por cima. As medidas são as do `ServiceHero`, para o título
+          cair no sítio onde cai nas outras. */}
       <header className="surface-ink relative isolate -mt-6 flex min-h-[clamp(440px,70svh,760px)] flex-col justify-end overflow-hidden pb-14 pt-[104px] sm:-mt-24">
+        <CampoQuantico className="absolute inset-0 -z-10 h-full w-full" />
         <div className="mx-auto w-full max-w-[1200px] px-5 sm:px-8">
           <span className="eyebrow text-red">{copy.eyebrow}</span>
           <h1 className="editorial mt-5 max-w-[22ch] font-display text-[clamp(32px,5.2vw,76px)] leading-[1.02] tracking-[-0.025em]">
@@ -127,34 +137,57 @@ export function TestePosQuantico({
             <label htmlFor="site" className="eyebrow text-fg-soft">
               {copy.formulario.rotulo}
             </label>
-            <div className="mt-3 flex max-w-[720px] flex-col gap-3 sm:flex-row">
-              <input
-                ref={caixa}
-                id="site"
-                name="site"
-                type="text"
-                inputMode="url"
-                autoComplete="url"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="go"
-                placeholder={copy.formulario.exemplo}
-                value={valor}
-                onChange={(evento) => {
-                  setValor(evento.target.value);
-                  if (estado.fase === "erro") setEstado({ fase: "parado" });
-                }}
-                aria-invalid={estado.fase === "erro"}
-                aria-describedby={estado.fase === "erro" ? "erro-site" : "nota-site"}
-                className={`w-full min-w-0 flex-1 rounded-[4px] border bg-white px-4 py-3.5 text-md text-ink outline-none transition-colors duration-200 placeholder:text-ink/45 focus:border-red ${
-                  estado.fase === "erro" ? "border-red shadow-[inset_0_0_0_1px_var(--color-red)]" : "border-transparent"
+            {/* Uma peça só: a caixa e o botão dentro da mesma cápsula, que é a
+                forma dos botões da casa. O contorno de foco é da cápsula e
+                não da caixa, para se ver inteiro — um halo claro, e o
+                vermelho fica só para o erro. */}
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
+              <div
+                className={`flex w-full max-w-[640px] items-center rounded-full bg-paper p-1.5 pl-6 transition-shadow duration-200 focus-within:shadow-[0_0_0_4px_color-mix(in_oklab,var(--color-paper)_36%,transparent)] ${
+                  estado.fase === "erro" ? "shadow-[0_0_0_2px_var(--color-red)]!" : ""
                 }`}
-              />
-              <button type="submit" disabled={aMedir} className="btn-pill shrink-0 justify-center px-8 disabled:opacity-60">
-                {aMedir ? copy.formulario.aTestar : copy.formulario.testar}
-                {aMedir ? null : <span aria-hidden="true">→</span>}
-              </button>
+              >
+                <input
+                  ref={caixa}
+                  id="site"
+                  name="site"
+                  type="text"
+                  inputMode="url"
+                  autoComplete="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="go"
+                  placeholder={copy.formulario.exemplo}
+                  value={valor}
+                  onChange={(evento) => {
+                    setValor(evento.target.value);
+                    if (estado.fase === "erro") setEstado({ fase: "parado" });
+                  }}
+                  aria-invalid={estado.fase === "erro"}
+                  aria-describedby={estado.fase === "erro" ? "erro-site" : "nota-site"}
+                  // O browser pinta de azul o que preenche sozinho. A sombra por
+                  // dentro tapa-o com a cor da cápsula.
+                  className="min-w-0 flex-1 bg-transparent py-2.5 pr-3 text-md text-ink outline-none placeholder:text-ink/45 autofill:shadow-[inset_0_0_0_100px_var(--color-paper)] autofill:[-webkit-text-fill-color:var(--color-ink)]"
+                />
+                {/* Em ecrã estreito fica só a seta: o endereço precisa do espaço. */}
+                <button
+                  type="submit"
+                  disabled={aMedir}
+                  className="btn-pill btn-pill-ink shrink-0 justify-center max-sm:px-[18px] sm:px-7 disabled:opacity-60"
+                >
+                  <span className="max-sm:sr-only">{aMedir ? copy.formulario.aTestar : copy.formulario.testar}</span>
+                  <span aria-hidden="true" className={aMedir ? "sm:hidden" : ""}>
+                    {aMedir ? "…" : "→"}
+                  </span>
+                </button>
+              </div>
+              {estado.fase === "feito" ? (
+                <button type="button" onClick={novo} className="btn-pill btn-pill-line px-4 py-2.5 text-[10px]">
+                  <span aria-hidden="true">↺</span>
+                  {copy.formulario.novo}
+                </button>
+              ) : null}
             </div>
 
             {/* Uma linha só por baixo da caixa, que muda com o que se passa:
@@ -185,7 +218,7 @@ export function TestePosQuantico({
           copy={copy.resultado}
           locale={locale}
           careHref={careHref}
-          outro={outro}
+          outro={novo}
         />
       ) : null}
     </>

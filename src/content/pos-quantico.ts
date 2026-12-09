@@ -35,6 +35,7 @@ export const posQuantico = {
     exemplo: { pt: "exemplo.pt", en: "example.com" },
     testar: { pt: "Testar", en: "Run the test" },
     aTestar: { pt: "A testar…", en: "Testing…" },
+    novo: { pt: "Testar novo site", en: "Test a new site" },
     aMedir: {
       pt: "A ligar a {dominio}. Demora uns segundos: são várias ligações curtas ao servidor.",
       en: "Connecting to {dominio}. It takes a few seconds: several short connections to the server.",
@@ -104,7 +105,7 @@ export const posQuantico = {
     },
     copiarLink: { pt: "Copiar link do resultado", en: "Copy result link" },
     copiado: { pt: "Copiado", en: "Copied" },
-    outro: { pt: "Testar outro site", en: "Test another site" },
+    outro: { pt: "Testar novo site", en: "Test a new site" },
     medido: { pt: "Medido", en: "Measured" },
     aFazer: { pt: "O que fazer", en: "What to do" },
     dias: { pt: "{n} dias", en: "{n} days" },
