@@ -41,6 +41,17 @@ capítulo ficava escondido; a quem pediu menos movimento o desenho salta de
 estado em estado em vez de deslizar. Medido: o palco visível nos seis
 capítulos, em 1440 e em 390, e nada transparente atrás do meio do ecrã.
 
+E, no topo do teste pós-quântico, `CampoQuantico`: a única coisa da casa que
+responde ao rato num fundo. Uma grelha de pontos em canvas, parada e quase
+invisível à chegada — o topo está no ecrã quando a página abre, e por isso não
+tem animação de entrada nem de tempo. Onde o rato passa, cada ponto desdobra-se
+em dois e a luz vai de um para o outro; quando o rato sai, assenta. Ouve o rato
+no topo e não em si, fica por trás do texto e não recebe cliques. Em ecrã tátil
+e a quem pediu menos movimento fica a grelha parada. Medido: zero quadros
+desenhados à chegada, o desenho igual ao de repouso seis segundos depois de o
+rato sair, e o ciclo parado a partir daí — um fundo que pinta sessenta vezes por
+segundo uma imagem que não muda gasta bateria para nada.
+
 E, feito à mão na página das camadas: um fio vertical que cresce com o scroll
 (`camada-fio`), que é o gesto de que a casa mais gostou. E, no topo da página
 de Marketing, `topo-paralaxe`: o vídeo de fundo que deriva 28% para baixo
