@@ -21,19 +21,20 @@ import { useEffect, useRef } from "react";
  * Ouve o rato no elemento que o contém, não em si: fica por trás do texto e
  * com `pointer-events: none`, para nunca roubar um clique à caixa.
  */
-export type Intensidade = "suave" | "medio" | "forte";
-
 const PASSO = 30;
 const PAPEL = "244,246,248";
 const LAVANDA = "195,171,255";
 const REPOUSO = 0.13;
 
-/** Raio de alcance do rato, afastamento máximo dos dois estados, brilho. */
-const MEDIDAS: Record<Intensidade, { raio: number; afasta: number; brilho: number; fio: number }> = {
-  suave: { raio: 170, afasta: 7, brilho: 0.55, fio: 0 },
-  medio: { raio: 230, afasta: 10, brilho: 0.85, fio: 0.2 },
-  forte: { raio: 310, afasta: 13, brilho: 1, fio: 0.34 },
-};
+/*
+ * Até onde o rato chega, quanto os dois estados se afastam, o brilho de cada
+ * um e o do fio que os liga. Provaram-se três intensidades no preview e ficou
+ * a do meio.
+ */
+const RAIO = 230;
+const AFASTA = 10;
+const BRILHO = 0.85;
+const FIO = 0.2;
 
 /** Um número entre 0 e 1 que é sempre o mesmo para o mesmo ponto. */
 const acaso = (n: number) => {
@@ -41,13 +42,7 @@ const acaso = (n: number) => {
   return x - Math.floor(x);
 };
 
-export function CampoQuantico({
-  intensidade = "medio",
-  className = "",
-}: {
-  intensidade?: Intensidade;
-  className?: string;
-}) {
+export function CampoQuantico({ className = "" }: { className?: string }) {
   const tela = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -56,10 +51,6 @@ export function CampoQuantico({
     const x = canvas?.getContext("2d");
     if (!canvas || !palco || !x) return;
 
-    // PROVISÓRIO, só para escolher no preview: `?campo=suave|medio|forte` troca
-    // a intensidade sem novo deploy. Sai daqui quando a escolha estiver feita.
-    const pedida = new URLSearchParams(window.location.search).get("campo");
-    const { raio, afasta, brilho, fio } = MEDIDAS[pedida && pedida in MEDIDAS ? (pedida as Intensidade) : intensidade];
     const vivo =
       window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -95,7 +86,7 @@ export function CampoQuantico({
           let alvo = 0;
           if (rato) {
             const d = Math.hypot(px - rato.x, py - rato.y);
-            if (d < raio) alvo = (1 - d / raio) ** 2;
+            if (d < RAIO) alvo = (1 - d / RAIO) ** 2;
           }
           const e = fora[i] + (alvo - fora[i]) * (alvo > fora[i] ? sobe : desce);
           fora[i] = e < 0.004 && alvo === 0 ? 0 : e;
@@ -110,20 +101,18 @@ export function CampoQuantico({
           // o seu ângulo e o seu compasso, senão a grelha pulsava em coro.
           const angulo = acaso(i) * Math.PI;
           const vai = Math.sin(t * (3.2 + acaso(i + 0.5) * 2.4) + acaso(i + 0.25) * 6.283);
-          const dx = Math.cos(angulo) * afasta * e;
-          const dy = Math.sin(angulo) * afasta * e;
+          const dx = Math.cos(angulo) * AFASTA * e;
+          const dy = Math.sin(angulo) * AFASTA * e;
           const r = 0.75 + e * 1.5;
 
-          if (fio) {
-            x.strokeStyle = `rgba(${LAVANDA},${fio * e})`;
-            x.lineWidth = 1;
-            x.beginPath();
-            x.moveTo(px - dx, py - dy);
-            x.lineTo(px + dx, py + dy);
-            x.stroke();
-          }
+          x.strokeStyle = `rgba(${LAVANDA},${FIO * e})`;
+          x.lineWidth = 1;
+          x.beginPath();
+          x.moveTo(px - dx, py - dy);
+          x.lineTo(px + dx, py + dy);
+          x.stroke();
           for (const lado of [-1, 1]) {
-            const luz = REPOUSO + (0.5 + 0.5 * vai * lado) * e * brilho;
+            const luz = REPOUSO + (0.5 + 0.5 * vai * lado) * e * BRILHO;
             x.fillStyle = `rgba(${LAVANDA},${luz})`;
             x.beginPath();
             x.arc(px + dx * lado, py + dy * lado, r, 0, 6.283);
@@ -182,7 +171,7 @@ export function CampoQuantico({
       palco.removeEventListener("pointerleave", sai);
       cancelAnimationFrame(quadro);
     };
-  }, [intensidade]);
+  }, []);
 
   return <canvas ref={tela} aria-hidden="true" className={`pointer-events-none ${className}`} />;
 }
