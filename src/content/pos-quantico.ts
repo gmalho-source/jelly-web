@@ -72,6 +72,37 @@ export const posQuantico = {
     },
   },
 
+  /*
+   * A contagem do topo. A 15 de março de 2027 o prazo máximo de um certificado
+   * novo desce de 200 para 100 dias — o segundo degrau do calendário que os
+   * browsers impuseram às autoridades (CA/Browser Forum, SC-081v3), e o que
+   * apanha quem ainda renova à mão. Até lá conta-se o que falta; a partir
+   * desse dia a mesma faixa passa a dizer desde quando está em vigor, sem
+   * ninguém ter de se lembrar de a mudar.
+   */
+  contagem: {
+    // «Falta um dia», «faltam dois»: o verbo segue a primeira casa que não está a zero.
+    falta: { pt: "Falta", en: "Time left" },
+    faltam: { pt: "Faltam", en: "Time left" },
+    unidades: {
+      dia: { pt: "dia", en: "day" },
+      dias: { pt: "dias", en: "days" },
+      hora: { pt: "hora", en: "hour" },
+      horas: { pt: "horas", en: "hours" },
+      minutos: { pt: "min", en: "min" },
+      segundos: { pt: "seg", en: "sec" },
+    },
+    ate: {
+      pt: "para {data}, o dia em que os certificados novos passam a durar 100 dias no máximo.",
+      en: "until {data}, the day new certificates are capped at 100 days.",
+    },
+    emVigor: { pt: "Em vigor desde", en: "In force since" },
+    depois: {
+      pt: "Os certificados novos duram 100 dias no máximo. O teste mostra se o seu já cumpre.",
+      en: "New certificates last 100 days at most. The test shows whether yours already complies.",
+    },
+  },
+
   resultado: {
     eyebrow: { pt: "Resultado", en: "Result" },
     de: { pt: "em 100", en: "out of 100" },
@@ -523,4 +554,4 @@ export function naLingua<T>(valor: T, locale: Locale): NaLingua<T> {
   return valor as NaLingua<T>;
 }
 
-export type CopyDoTeste = NaLingua<Pick<typeof posQuantico, "eyebrow" | "titulo" | "claim" | "formulario" | "resultado">>;
+export type CopyDoTeste = NaLingua<Pick<typeof posQuantico, "eyebrow" | "titulo" | "claim" | "formulario" | "contagem" | "resultado">>;

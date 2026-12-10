@@ -52,6 +52,24 @@ desenhados à chegada, o desenho igual ao de repouso seis segundos depois de o
 rato sair, e o ciclo parado a partir daí — um fundo que pinta sessenta vezes por
 segundo uma imagem que não muda gasta bateria para nada.
 
+Ao lado da caixa do mesmo topo, a `Contagem`: os dias, horas, minutos e
+segundos que faltam para 15 de março de 2027, o dia em que os certificados
+passam a durar 100 dias. É a única coisa da casa que se mexe sozinha e sem
+parar, e só se aceita porque é um relógio — o número é o conteúdo, não um
+efeito. Três cuidados. O servidor não sabe as horas (a página serve-se de
+cache), e por isso escreve o lugar da contagem invisível e os números chegam
+com o browser: zero pixéis de diferença na altura do topo entre antes e depois
+de hidratar, e nenhum número de recurso à vista. As casas não saltam: seis
+segundos seguidos, uma só posição para cada uma. E a quem pediu menos
+movimento os segundos escondem-se, e a contagem muda de minuto a minuto. No
+dia, a faixa passa sozinha a «Em vigor desde 15 de março de 2027».
+
+A aura da caixa (`capsula-aura`, no fim do `globals.css`) está parada à
+chegada e só responde ao foco e ao erro. Uma lição de lá: **um halo largo não
+se faz com `box-shadow`**. A sombra acaba a régua onde o desfoque acaba, e
+sobre tinta vê-se a costura — quatro camadas, quatro retângulos à volta da
+caixa. Faz-se com uma cópia da forma por trás, em `filter: blur`.
+
 E, feito à mão na página das camadas: um fio vertical que cresce com o scroll
 (`camada-fio`), que é o gesto de que a casa mais gostou. E, no topo da página
 de Marketing, `topo-paralaxe`: o vídeo de fundo que deriva 28% para baixo
