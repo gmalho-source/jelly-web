@@ -8,6 +8,7 @@ import { getNewsroom, getPosts } from "@/lib/cms";
 import { SubscribeForm } from "@/app/(site)/[locale]/subscrever/SubscribeForm";
 import { copyDaSubscricao } from "@/app/(site)/[locale]/subscrever/copy";
 import { ROTA_DO_ARTIGO } from "@/lib/seccao";
+import { ligacaoSegura } from "@/lib/ligacao-segura";
 
 export async function generateMetadata({
   params,
@@ -128,11 +129,13 @@ export default async function NewsroomPage({
                 );
               }
 
-              if (item.link) {
+              // O endereço do artigo de fora vem do painel (ver ligacao-segura).
+              const fora = ligacaoSegura(item.link);
+              if (fora) {
                 return (
                   <a
                     key={item.slug}
-                    href={item.link}
+                    href={fora}
                     target="_blank"
                     rel="noreferrer"
                     className={`${linha} row-flip group hover:pl-3`}

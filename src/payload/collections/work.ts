@@ -11,7 +11,7 @@ import { translateStory } from "../endpoints/translate-story";
 import { writeProjectSummary } from "../endpoints/write-project-summary";
 import { biosPorTraduzir, translateAndSaveBio, translateBio } from "../endpoints/translate-bio";
 import { kpiField, locale, oldSlugsField, slugEnField, slugField } from "../fields";
-import { BIBLIOTECA, doModulo, escondeDe } from "../acesso";
+import { BIBLIOTECA, doModulo, escondeDe, doModuloComRascunhos } from "../acesso";
 
 /*
  * Um projeto aparece também nas páginas de serviço: as marcas recentes no
@@ -210,7 +210,8 @@ export const Projects: CollectionConfig = {
     livePreview: { url: ({ data }) => `/projetos/${data?.slug ?? ""}` },
   },
   versions: { drafts: true },
-  access: doModulo(["paginas"], { leituraPublica: true }),
+  // Com rascunhos: sem sessão do módulo só se lê o publicado (ver acesso.ts).
+  access: doModuloComRascunhos(["paginas"]),
   hooks: { beforeChange: [guardaSlugsAntigos], afterChange: [revalidateOnChange(projectPaths)], afterDelete: [revalidateOnDelete(projectPaths)] },
   endpoints: [
     // A história em inglês, escrita pelo Claude. Vai e volta uma lista de

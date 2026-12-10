@@ -1,4 +1,9 @@
+import { sql } from "@payloadcms/db-postgres";
+import type { Payload } from "payload";
 import { getCms } from "@/lib/payload/client";
+
+type Drizzle = { execute: (consulta: unknown) => Promise<{ rows: Record<string, unknown>[] }> };
+const bd = (payload: Payload) => (payload.db as unknown as { drizzle: Drizzle }).drizzle;
 
 /**
  * Estado de curta duração do fluxo de magic link: tokens já gastos e contadores
@@ -15,7 +20,6 @@ const memTokens = new Map<string, Entry>();
 const memAttempts = new Map<string, { count: number; resetAt: number }>();
 
 const TOKENS = "billing-tokens" as const;
-const ATTEMPTS = "billing-attempts" as const;
 
 /** Se o token já foi gasto — para a página do link dizer «já foi usado» antes de alguém carregar no botão. */
 export async function tokenGasto(jti: string): Promise<boolean> {
@@ -66,24 +70,28 @@ export async function withinRateLimit(key: string, limit: number, windowSeconds:
     e.count += 1;
     return true;
   }
-  const existente = await payload.find({ collection: ATTEMPTS, where: { chave: { equals: key } }, limit: 1, overrideAccess: true });
-  const doc = existente.docs[0];
-  const janelaNova = { chave: key, count: 1, resetAt: new Date(now + windowSeconds * 1000).toISOString() };
-  if (!doc) {
-    try {
-      await payload.create({ collection: ATTEMPTS, data: janelaNova, overrideAccess: true });
-    } catch {
-      // Outra instância criou-o no mesmo instante: conta como um pedido feito.
-    }
-    return true;
-  }
-  if (new Date(doc.resetAt).getTime() <= now) {
-    await payload.update({ collection: ATTEMPTS, id: doc.id, data: janelaNova, overrideAccess: true });
-    return true;
-  }
-  if (doc.count >= limit) return false;
-  await payload.update({ collection: ATTEMPTS, id: doc.id, data: { count: doc.count + 1 }, overrideAccess: true });
-  return true;
+  // Numa instrução só, e não ler-e-depois-escrever: com a leitura antes, dois
+  // pedidos ao mesmo tempo liam a mesma contagem e passavam os dois — o limite
+  // de 3 links por email deixava passar mais, se chegassem juntos.
+  //
+  // A linha cria-se (conta 1), ou, se já existe, soma 1 — ou recomeça a 1 se a
+  // janela acabou. O `where` do `do update` é o travão: com a janela aberta e a
+  // contagem no limite, não muda nada e não devolve linha nenhuma. O Postgres
+  // tranca a linha enquanto decide, por isso os pedidos simultâneos à mesma
+  // chave passam um a um; e dois a criar a mesma chave ao mesmo tempo resolvem-
+  // se pela unicidade de `chave` (um cria, o outro soma). As horas são as da
+  // base, para não depender do relógio de cada instância.
+  const { rows } = await bd(payload).execute(sql`
+    insert into billing_attempts (chave, count, reset_at)
+    values (${key}, 1, now() + make_interval(secs => ${windowSeconds}))
+    on conflict (chave) do update set
+      count = case when billing_attempts.reset_at <= now() then 1 else billing_attempts.count + 1 end,
+      reset_at = case when billing_attempts.reset_at <= now() then excluded.reset_at else billing_attempts.reset_at end,
+      updated_at = now()
+    where billing_attempts.reset_at <= now() or billing_attempts.count < ${limit}
+    returning id
+  `);
+  return rows.length > 0;
 }
 
 /**

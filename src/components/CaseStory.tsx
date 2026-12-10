@@ -4,6 +4,7 @@ import { CaseVideo } from "@/components/CaseVideo";
 import { Galeria, type TextosDaGaleria } from "@/components/Galeria";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { fonteDeVideo } from "@/lib/video";
+import { ligacaoSegura } from "@/lib/ligacao-segura";
 
 /**
  * Um bloco da história.
@@ -100,9 +101,12 @@ function Bloco({ block, client, poster, textos }: { block: Block; client: string
     );
   }
   if (block.type === "link") {
+    // Só https, http ou caminhos do site: o endereço vem do painel (ver ligacao-segura).
+    const href = ligacaoSegura(block.href);
+    if (!href) return null;
     return (
       <p className="mt-8">
-        <a href={block.href} className="btn btn-ghost" target="_blank" rel="noreferrer noopener">
+        <a href={href} className="btn btn-ghost" target="_blank" rel="noreferrer noopener">
           {block.label} <span aria-hidden="true">↗</span>
         </a>
       </p>

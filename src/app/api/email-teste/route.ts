@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { enviaEmail, remetentePara } from "@/lib/email";
 import { env } from "@/lib/env";
+import { temOSegredo } from "@/lib/segredo-do-pedido";
 
 export const runtime = "nodejs";
 
@@ -19,9 +20,7 @@ export const runtime = "nodejs";
  */
 /** Aceitar não é entregar: isto vai ver o que o Brevo fez com as mensagens. */
 export async function GET(request: NextRequest) {
-  const segredo = env(process.env.REVALIDATE_SECRET);
-  const dado = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!segredo || dado !== segredo) return NextResponse.json({ ok: false }, { status: 401 });
+  if (!temOSegredo(request)) return NextResponse.json({ ok: false }, { status: 401 });
 
   const chave = env(process.env.BREVO_API_KEY);
   if (!chave) return NextResponse.json({ erro: "sem chave do Brevo" }, { status: 400 });
@@ -80,10 +79,14 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ conta, remetentes, dominios });
 }
 
+/** Um endereço da casa: @jelly.pt ou @jelly.agency, e um só. */
+function daCasa(valor: string): boolean {
+  const endereco = (valor.match(/<([^<>]+)>\s*$/)?.[1] ?? valor).trim().toLowerCase();
+  return /^[^\s@<>,;"]+@(jelly\.pt|jelly\.agency)$/.test(endereco);
+}
+
 export async function POST(request: NextRequest) {
-  const segredo = env(process.env.REVALIDATE_SECRET);
-  const dado = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!segredo || dado !== segredo) {
+  if (!temOSegredo(request)) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
 
@@ -94,7 +97,16 @@ export async function POST(request: NextRequest) {
     // Sem corpo, envia para a caixa da casa.
   }
 
+  // Só para a casa e só em nome da casa: com o segredo, isto mandava um email
+  // da Jelly a qualquer endereço, assinado por quem se quisesse. O remetente
+  // pode vir como «Nome <alguem@jelly.pt>»; conta o endereço.
   const para = (corpo.para ?? "hello@jelly.pt").trim();
+  if (!daCasa(para)) {
+    return NextResponse.json({ ok: false, erro: "para: só endereços @jelly.pt ou @jelly.agency" }, { status: 400 });
+  }
+  if (corpo.de && !daCasa(corpo.de)) {
+    return NextResponse.json({ ok: false, erro: "de: só endereços @jelly.pt ou @jelly.agency" }, { status: 400 });
+  }
   const resultado = await enviaEmail({
     to: para,
     ...(corpo.de ? { from: corpo.de } : {}),

@@ -60,5 +60,30 @@ export const doModulo = (modulos: Modulo[], { leituraPublica = false } = {}) => 
   delete: so(...modulos),
 });
 
+/**
+ * O acesso de uma coleção com rascunhos (`versions: { drafts: true }`) que o
+ * site mostra: artigos e projetos.
+ *
+ * `read: () => true` deixava sair os rascunhos pela API REST e pelo GraphQL —
+ * `?draft=true` devolve a última versão, publicada ou não, e
+ * `where[_status][equals]=draft` lista-os. Sem sessão do módulo, a leitura é
+ * só do que está publicado; com ela (ou com a Administração) é tudo, como no
+ * painel e na pré-visualização. O site não passa por aqui: lê pela API local,
+ * que ignora o acesso (`overrideAccess`), e continua a ver os rascunhos onde
+ * precisa deles.
+ *
+ * O histórico de versões (`readVersions`) fica só para o módulo: não há nada
+ * nele que o público precise, e as versões antigas publicadas podem ter texto
+ * que entretanto se tirou de propósito.
+ *
+ * Só para estas coleções: uma condição sobre `_status` numa coleção sem
+ * rascunhos parte a leitura, porque o campo não existe.
+ */
+export const doModuloComRascunhos = (modulos: Modulo[]) => ({
+  ...doModulo(modulos),
+  read: (({ req }) => (tem(req.user as ComModulos, ...modulos) ? true : { _status: { equals: "published" } })) as Access,
+  readVersions: so(...modulos),
+});
+
 /** A Biblioteca (imagens, vídeos) serve quem escreve artigos ou páginas. */
 export const BIBLIOTECA: Modulo[] = ["editorial", "paginas"];

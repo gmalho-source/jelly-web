@@ -1,5 +1,6 @@
 import { convertMarkdownToLexical, editorConfigFactory } from "@payloadcms/richtext-lexical";
 import { extensaoDe, mimeFor } from "@/lib/mime";
+import { trazImagemDeFora } from "@/lib/imagem-de-fora";
 
 /**
  * Markdown → a árvore do editor, com as imagens já na biblioteca.
@@ -155,11 +156,12 @@ export async function trazImagem(imagem: Imagem, guarda: Guarda, nomeBase: strin
     throw new Error("caminho relativo — a imagem tem de ser carregada à mão");
   }
 
-  const resposta = await fetch(imagem.origem);
-  if (!resposta.ok) throw new Error(`o endereço respondeu ${resposta.status}`);
-  const bytes = Buffer.from(await resposta.arrayBuffer());
-  const nome = decodeURIComponent(new URL(imagem.origem).pathname.split("/").pop() || `imagem-${imagem.indice}.jpg`);
-  const tipo = resposta.headers.get("content-type")?.split(";")[0] || mimeFor(nome);
+  // Pelo caminho seguro: só https, só endereços públicos, só tipos de imagem
+  // conhecidos e com tecto (ver imagem-de-fora.ts). O tipo é o que o servidor
+  // diz, e a extensão do nome acerta-se por ele.
+  const { bytes, tipo, extensao, url } = await trazImagemDeFora(imagem.origem);
+  const doEndereco = decodeURIComponent(url.pathname.split("/").pop() || "") || `imagem-${imagem.indice}`;
+  const nome = `${doEndereco.replace(/\.[a-z0-9]{2,5}$/i, "")}.${extensao}`;
   return guarda({ nome, bytes, tipo, alt: imagem.alt || nome });
 }
 

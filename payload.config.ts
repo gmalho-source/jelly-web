@@ -148,6 +148,11 @@ export default buildConfig({
     ...(onNeon ? { pg: neonServerless as unknown as Parameters<typeof postgresAdapter>[0]["pg"] } : {}),
   }),
   typescript: { outputFile: path.resolve(dirname, "src/payload/types.ts") },
+  // O GraphQL Playground mostra o esquema inteiro (candidaturas, prestadores,
+  // débitos, utilizadores) a quem o abrir. Em produção fica desligado — já é
+  // assim por omissão no Payload, e fica escrito para não depender disso. O
+  // endpoint GraphQL em si continua, atrás do mesmo controlo de acesso da REST.
+  graphQL: { disablePlaygroundInProduction: true },
   // Os ficheiros vivem no Blob da Vercel: não há disco persistente no serverless.
   // Sem token, ficam no disco local, o que serve para desenvolver.
   plugins: blobToken

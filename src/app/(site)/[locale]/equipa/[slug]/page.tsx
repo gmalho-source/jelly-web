@@ -9,6 +9,7 @@ import { getTeam } from "@/lib/cms";
 import { coresDaEquipa, slugDaPessoa } from "@/lib/equipa";
 import { alternates } from "@/lib/seo";
 import { SairDaPessoa } from "../VoltaAGrelha";
+import { ligacaoSegura } from "@/lib/ligacao-segura";
 
 type Params = { locale: Locale; slug: string };
 
@@ -136,9 +137,9 @@ export default async function PessoaPage({ params }: { params: Promise<Params> }
                 <p key={indice}>{paragrafo}</p>
               ))}
           </div>
-          {pessoa.linkedin ? (
+          {ligacaoSegura(pessoa.linkedin) ? (
             <a
-              href={pessoa.linkedin}
+              href={ligacaoSegura(pessoa.linkedin)}
               target="_blank"
               rel="noreferrer"
               className="link-quiet mt-8 inline-block text-sm font-semibold text-red"

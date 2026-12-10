@@ -14,7 +14,7 @@ import { slugDaEtiqueta } from "../hooks/slug-etiqueta";
 import { guardaSlugsAntigos } from "../hooks/slugs-antigos";
 import { translatePost } from "../endpoints/translate-post";
 import { writeExcerpt } from "../endpoints/write-excerpt";
-import { BIBLIOTECA, doModulo, escondeDe } from "../acesso";
+import { BIBLIOTECA, doModulo, escondeDe, doModuloComRascunhos } from "../acesso";
 
 /*
  * Um artigo vive no blog ou no newsroom (o campo «Onde aparece»). Os dois
@@ -333,7 +333,8 @@ export const Posts: CollectionConfig = {
     livePreview: { url: ({ data }) => `/${data?.seccao === "newsroom" ? "newsroom" : "blog"}/${data?.slug ?? ""}` },
   },
   versions: { drafts: true },
-  access: doModulo(["editorial"], { leituraPublica: true }),
+  // Com rascunhos: sem sessão do módulo só se lê o publicado (ver acesso.ts).
+  access: doModuloComRascunhos(["editorial"]),
   hooks: {
     beforeChange: [guardaSlugsAntigos],
     afterChange: [revalidateOnChange(postPaths), gravaOArtigoFalado],

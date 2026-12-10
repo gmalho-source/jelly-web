@@ -60,6 +60,11 @@ export const Departments: CollectionConfig = {
       name: "weights",
       label: "Pesos da avaliação",
       type: "group",
+      // Os critérios com que se pontuam as candidaturas são da casa: o site não
+      // os usa, e pela API saíam a qualquer visitante com o nome do
+      // departamento. Só o recrutamento os lê (a API local, que o site usa,
+      // ignora o acesso).
+      access: { read: ({ req }) => temPerfil(req.user as ComPerfis, "recrutamento") },
       admin: {
         description:
           "Quanto conta cada dimensão neste departamento, em pontos. A soma não tem de dar 100 — o cálculo normaliza. Num comercial ouvir pesa mais do que numa função técnica; num developer é o contrário.",
@@ -121,7 +126,15 @@ export const Jobs: CollectionConfig = {
   // Sem versões de rascunho: o estado da vaga já diz se está por publicar, e
   // duas noções de rascunho no mesmo documento davam pelo mesmo nome ao
   // mesmo tipo na base de dados.
-  access: { read: () => true, create: recruiterOnly, update: recruiterOnly, delete: recruiterOnly },
+  // Sem sessão do recrutamento, só as vagas abertas: o estado é o campo
+  // `status` da casa (rascunho | aberta | fechada), não o `_status` do Payload,
+  // e uma vaga em rascunho saía pela API com as perguntas e os requisitos.
+  access: {
+    read: ({ req }) => (temPerfil(req.user as ComPerfis, "recrutamento") ? true : { status: { equals: "aberta" } }),
+    create: recruiterOnly,
+    update: recruiterOnly,
+    delete: recruiterOnly,
+  },
   hooks: { beforeChange: [guardaSlugsAntigos], afterChange: [revalidateOnChange(jobPaths)], afterDelete: [revalidateOnDelete(jobPaths)] },
   endpoints: [{ path: "/propor", method: "post", handler: draftJob }],
   fields: [

@@ -218,9 +218,24 @@ const nextConfig: NextConfig = {
         source: "/assinar/:path*",
         headers: [
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          // Nunca dentro de uma página alheia: um documento por assinar
+          // embebido noutro sítio é o cenário de quem quer enganar alguém a
+          // carregar em «Assinar».
+          { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "Cache-Control", value: "private, no-store" },
         ],
+      },
+      {
+        /*
+         * O painel também nunca vai dentro de outra página. A CSP, com o seu
+         * `frame-ancestors`, ainda está só em relatório e deixa o painel de
+         * fora; até ela valer, é este cabeçalho que fecha a porta. A
+         * pré-visualização do painel embebe as páginas do site, não o próprio
+         * painel, e por isso `DENY` não a parte.
+         */
+        source: "/admin/:path*",
+        headers: [{ key: "X-Frame-Options", value: "DENY" }],
       },
       {
         // A área de faturação nunca é indexada nem embebida.

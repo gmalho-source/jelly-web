@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { LogoOnWall } from "@/content/types";
+import { ligacaoSegura } from "@/lib/ligacao-segura";
 
 /**
  * A faixa de parceiros e certificações, no fim de uma página de serviço.
@@ -72,11 +73,14 @@ function Marca({ logo, escondida, tamanho }: { logo: LogoOnWall; escondida: bool
     </span>
   );
 
+  // O endereço vem do painel: só https, http ou caminhos do site (ver ligacao-segura).
+  const ligacao = ligacaoSegura(logo.link);
+
   return (
     <li className="group flex shrink-0 items-center">
-      {logo.link ? (
+      {ligacao ? (
         <a
-          href={logo.link}
+          href={ligacao}
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center"

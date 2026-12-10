@@ -1,4 +1,5 @@
 import type { Block, Span } from "@/content/types";
+import { ligacaoSegura } from "@/lib/ligacao-segura";
 
 /**
  * Negrito, itálico e links escritos no painel.
@@ -16,11 +17,15 @@ export function Inline({ spans, novoSeparador }: { spans: Span[]; novoSeparador?
     <>
       {spans.map((span, index) => {
         const content = span.bold ? <strong className="font-semibold">{span.text}</strong> : span.italic ? <em>{span.text}</em> : span.text;
-        if (span.href) {
+        // O endereço vem do painel. No texto corrido aceitam-se também mailto:
+        // e tel:, que quem escreve põe de propósito; o resto do que não for
+        // https, http ou um caminho do site fica texto (ver ligacao-segura).
+        const href = ligacaoSegura(span.href, { contactos: true });
+        if (href) {
           return (
             <a
               key={index}
-              href={span.href}
+              href={href}
               /* Abre noutro separador em dois casos. Quando quem desenha a página
                  o pede para todos — na apresentação de um autor os links são o
                  LinkedIn ou o sítio da pessoa, e sair do artigo para lá é perder

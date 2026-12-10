@@ -7,6 +7,7 @@ import { dataDe, filtrosDe, perguntasDe, respostasDe, type DocDoInquerito } from
 import { ORIGENS } from "@/lib/inqueritos/tipos";
 import * as typeform from "@/lib/inqueritos/typeform";
 import { procuraNegocios } from "@/lib/pipedrive";
+import { trazImagemDeFora } from "@/lib/imagem-de-fora";
 
 /**
  * As portas do painel para os inquéritos. Só quem tem o módulo passa.
@@ -46,9 +47,19 @@ export const trocarChaveDoInquerito: PayloadHandler = async (req) => {
   return Response.json({ chave });
 };
 
-/** Uma célula de CSV: entre aspas quando precisa, e com as aspas dobradas. */
+/**
+ * Uma célula de CSV: entre aspas quando precisa, e com as aspas dobradas.
+ *
+ * E sem fórmulas: o que alguém escreveu num inquérito e começa por `=`, `+`,
+ * `-`, `@`, tab ou `\r` o Excel lê como fórmula ao abrir o ficheiro — e uma
+ * fórmula pode ir buscar dados a outros sítios ou correr comandos. Essas
+ * células levam uma plica à frente, dentro das aspas: o Excel mostra o texto
+ * tal e qual. Os números (notas, ids) entram como números e ficam como estão:
+ * um -3 que é um número não é uma fórmula.
+ */
 const celula = (valor: unknown) => {
   const texto = String(valor ?? "").replace(/\r?\n/g, " ");
+  if (typeof valor !== "number" && /^[=+\-@\t\r]/.test(texto)) return `"'${texto.replace(/"/g, '""')}"`;
   return /[";\n]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
 };
 
@@ -159,14 +170,13 @@ export const trazerPerguntas: PayloadHandler = async (req) => {
       let imagem: number | undefined = imagensQueJaHa.get(opcao.chave);
       if (opcao.imagemUrl && !imagem) {
         try {
-          const resposta = await fetch(opcao.imagemUrl);
-          if (!resposta.ok) throw new Error(String(resposta.status));
-          const bytes = Buffer.from(await resposta.arrayBuffer());
-          const tipo = resposta.headers.get("content-type") || "image/jpeg";
+          // Pelo caminho seguro (ver imagem-de-fora.ts): o endereço vem do
+          // Typeform, e o tipo do ficheiro é o da resposta só se for de imagem.
+          const { bytes, tipo, extensao } = await trazImagemDeFora(opcao.imagemUrl);
           const criada = await req.payload.create({
             collection: "media",
             data: { alt: opcao.rotulo, title: `Inquérito · ${opcao.rotulo}` },
-            file: { name: `inquerito-${opcao.chave}.${tipo.split("/")[1]?.split(";")[0] || "jpg"}`, data: bytes, mimetype: tipo, size: bytes.length },
+            file: { name: `inquerito-${opcao.chave}.${extensao}`, data: bytes, mimetype: tipo, size: bytes.length },
             overrideAccess: true,
           });
           imagem = Number(criada.id);

@@ -1,4 +1,5 @@
 import type { PayloadHandler } from "payload";
+import { podeNoPedido } from "../acesso";
 
 /**
  * Quantos artigos usam cada categoria, e cada etiqueta.
@@ -56,12 +57,16 @@ async function conta(
 /** GET /api/categories/contagens */
 export const categoryCounts: PayloadHandler = async (req) => {
   if (!req.user) return Response.json({ error: "Só para quem tem sessão no painel." }, { status: 401 });
+  // As contagens dizem quantos rascunhos há: só para quem trata do editorial.
+  if (!podeNoPedido(req, "editorial")) return Response.json({ error: "Sem acesso ao editorial." }, { status: 403 });
   return Response.json({ contagens: await conta(req, (doc) => [doc.category]) });
 };
 
 /** GET /api/tags/contagens */
 export const tagCounts: PayloadHandler = async (req) => {
   if (!req.user) return Response.json({ error: "Só para quem tem sessão no painel." }, { status: 401 });
+  // As contagens dizem quantos rascunhos há: só para quem trata do editorial.
+  if (!podeNoPedido(req, "editorial")) return Response.json({ error: "Sem acesso ao editorial." }, { status: 403 });
   return Response.json({
     contagens: await conta(req, (doc) => (Array.isArray(doc.tags) ? doc.tags : [])),
   });
