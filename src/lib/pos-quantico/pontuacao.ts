@@ -29,9 +29,9 @@ import { CHROME_RECUSA_P256 } from "./calendario";
  * deixa de aceitar certificados cuja cadeia tenha uma autoridade com chave
  * ECDSA P-256 (ver `calendario.ts`). Não é uma questão de grau: nesse dia o
  * site deixa de abrir no browser que a maior parte das pessoas usa. Uma cadeia
- * assim tira os pontos do certificado e, mais do que isso, tem veredicto
- * próprio — um site com a troca híbrida ligada e 80 pontos não está «a meio
- * caminho» se tem data marcada para deixar de abrir.
+ * assim tira os pontos do certificado e, mais do que isso, leva um aviso que
+ * se mostra no lugar do veredicto — um site com a troca híbrida ligada e 80
+ * pontos não está «a meio caminho» se tem data marcada para deixar de abrir.
  */
 
 export const MAXIMO_HOJE = 95;
@@ -73,18 +73,28 @@ export type Criterio = {
   medido: string;
 };
 
+export type Veredicto = "preparado" | "a-caminho" | "por-preparar";
+
 /**
- * Os três primeiros são graus da mesma escala. Os dois últimos não: dizem que
- * a cadeia do certificado tem uma autoridade que o Chrome vai recusar
- * (`prazo`) ou já recusa (`bloqueado`), e sobrepõem-se à soma.
+ * O que não é um grau da escala: a cadeia do certificado tem uma autoridade
+ * que o Chrome vai recusar (`prazo`) ou já recusa (`bloqueado`). Mostra-se no
+ * lugar do veredicto.
+ *
+ * É um campo à parte, e não mais dois veredictos, por causa de quem tem a
+ * página aberta desde antes de isto existir: esse browser corre o código
+ * antigo contra a resposta nova, só conhece três veredictos, e um quarto
+ * deitava-lhe a página abaixo. Assim recebe um dos três que conhece e ignora
+ * o resto.
  */
-export type Veredicto = "preparado" | "a-caminho" | "por-preparar" | "prazo" | "bloqueado";
+export type Aviso = "prazo" | "bloqueado";
 
 export type Resultado = {
   dominio: string;
   medidoEm: string;
   total: number;
   veredicto: Veredicto;
+  /** Só existe quando há o que avisar. */
+  aviso?: Aviso;
   criterios: Criterio[];
   medicao: Medicao;
 };
@@ -217,19 +227,26 @@ export function pontua(medicao: Medicao, medidoEm = new Date()): Resultado {
    * antigas estejam desligadas: não se diz «preparado» para o que vem a um
    * servidor que ainda aceita o que foi retirado em 2021.
    *
-   * Antes de tudo isso, a cadeia com uma autoridade P-256: tem data marcada
-   * para deixar de abrir no Chrome, ou já deixou, e nenhuma soma diz isso.
+   * E a cadeia com uma autoridade P-256: tem data marcada para deixar de
+   * abrir no Chrome, ou já deixou, e nenhuma soma diz isso. Nunca é
+   * «preparado», e leva o aviso que se mostra por cima do veredicto.
    */
+  const comData = doP256 !== null && doCertificado.estado === doP256;
   const veredicto: Veredicto =
-    doCertificado.estado === "p256-bloqueado"
-      ? "bloqueado"
-      : doCertificado.estado === "p256-apanhado" || doCertificado.estado === "p256-a-renovar"
-        ? "prazo"
-        : total >= 80 && certificado.valido && !antiga(tlsMin)
-          ? "preparado"
-          : hibrida && total >= 50
-            ? "a-caminho"
-            : "por-preparar";
+    total >= 80 && certificado.valido && !antiga(tlsMin) && !comData
+      ? "preparado"
+      : hibrida && total >= 50
+        ? "a-caminho"
+        : "por-preparar";
+  const aviso: Aviso | undefined = !comData ? undefined : doP256 === "p256-bloqueado" ? "bloqueado" : "prazo";
 
-  return { dominio: medicao.dominio, medidoEm: medidoEm.toISOString(), total, veredicto, criterios, medicao };
+  return {
+    dominio: medicao.dominio,
+    medidoEm: medidoEm.toISOString(),
+    total,
+    veredicto,
+    ...(aviso ? { aviso } : {}),
+    criterios,
+    medicao,
+  };
 }

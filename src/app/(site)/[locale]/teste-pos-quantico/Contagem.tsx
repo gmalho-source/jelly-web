@@ -64,7 +64,7 @@ export function Contagem({
       <div className={className}>
         <p className="eyebrow text-fg-soft">{copy.emVigor}</p>
         <p className="mt-3 flex min-h-[66px] items-center font-display text-[clamp(26px,2.5vw,34px)] leading-[1.05] tracking-[-0.02em] text-lavender">
-          <time dateTime="2027-03-15">{data}</time>
+          <time dateTime={new Date(DIA).toISOString().slice(0, 10)}>{data}</time>
         </p>
         <p className="mt-4 max-w-[38ch] text-sm text-fg-soft">{copy.depois}</p>
       </div>

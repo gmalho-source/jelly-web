@@ -69,7 +69,8 @@ export function TestePosQuantico({
       setEstado({ fase: "feito", resultado: corpo.resultado });
       // O domínio não vai no evento: é o que alguém escreveu, e fica cá.
       pushEvent("teste_pos_quantico", {
-        veredicto: corpo.resultado.veredicto,
+        // Quando há aviso, é ele que a pessoa vê no lugar do veredicto.
+        veredicto: corpo.resultado.aviso ?? corpo.resultado.veredicto,
         nota: corpo.resultado.total,
         origem,
       });
@@ -243,8 +244,6 @@ const COR = {
   preparado: "bg-chartreuse",
   "a-caminho": "bg-lavender",
   "por-preparar": "bg-red",
-  prazo: "bg-red",
-  bloqueado: "bg-red",
 } as const;
 
 function Resposta({
@@ -263,21 +262,35 @@ function Resposta({
   outro: () => void;
 }) {
   const { medicao, criterios, total, veredicto } = resultado;
+  /*
+   * O que se diz em grande: o aviso, quando há, e senão o veredicto. As duas
+   * leituras têm rede: a resposta vem sempre do código mais recente, e uma
+   * página aberta desde antes pode receber um nome que ainda não conhece. Não
+   * o saber dizer não é razão para deitar a página abaixo.
+   */
+  const aviso = resultado.aviso ? copy.avisos[resultado.aviso] : undefined;
+  const cabeca = aviso ?? copy.veredictos[veredicto] ?? copy.veredictos["por-preparar"];
   const data = new Intl.DateTimeFormat(locale === "pt" ? "pt-PT" : "en-GB", { dateStyle: "long", timeStyle: "short" });
   const dia = new Intl.DateTimeFormat(locale === "pt" ? "pt-PT" : "en-GB", { dateStyle: "long" });
 
-  // O que há a pedir ao alojamento, pela ordem em que pesa.
+  /*
+   * O que há a pedir ao alojamento, pela ordem em que pesa. A linha do
+   * certificado mostra um estado só — o pior —, mas os pedidos saem do que se
+   * mediu: um certificado fora de prazo debaixo de uma autoridade P-256 tem
+   * dois problemas, e quem o renovar na mesma cadeia resolve um e fica com o
+   * outro. O mesmo para a cadeia por fechar.
+   */
   const estado = (chave: Criterio["chave"]) => criterios.find((c) => c.chave === chave)?.estado;
+  const recusadas = autoridadesP256(medicao.cadeia);
   const pedidos = [
     estado("certificado") === "invalido" || estado("certificado") === "fraco" ? copy.mensagem.pedidos.certificado : null,
-    estado("certificado")?.startsWith("p256-") ? copy.mensagem.pedidos.p256 : null,
-    estado("certificado") === "cadeia-incompleta" ? copy.mensagem.pedidos.cadeia : null,
+    recusadas.length ? copy.mensagem.pedidos.p256 : null,
+    medicao.certificado.cadeiaIncompleta && estado("certificado") !== "invalido" ? copy.mensagem.pedidos.cadeia : null,
     estado("chaves") === "sem-tls13" ? copy.mensagem.pedidos.tls13 : null,
     estado("chaves") !== "hibrida" ? copy.mensagem.pedidos.hibrida : null,
     ["antigas-ligadas", "tls12-e-antigas", "so-antigas"].includes(estado("versoes") ?? "") ? copy.mensagem.pedidos.antigas : null,
     estado("validade") !== "curta" ? copy.mensagem.pedidos.renovacao : null,
   ].filter((pedido): pedido is string => Boolean(pedido));
-  const recusadas = autoridadesP256(medicao.cadeia);
   const mensagem = [
     copy.mensagem.abre.replace("{dominio}", medicao.dominio),
     ...pedidos.map((pedido) => `— ${pedido};`),
@@ -299,23 +312,25 @@ function Resposta({
             {/* A régua: até onde a nota chega, e o traço dos 95, que é onde
                 hoje se pode chegar. */}
             <div className="relative mt-8 h-1.5 w-full max-w-[340px] bg-paper-3" aria-hidden="true">
-              <span className={`absolute inset-y-0 left-0 ${COR[veredicto]}`} style={{ width: `${total}%` }} />
+              <span
+                className={`absolute inset-y-0 left-0 ${aviso ? "bg-red" : (COR[veredicto] ?? "bg-red")}`}
+                style={{ width: `${total}%` }}
+              />
               <span className="absolute -inset-y-1.5 left-[95%] w-px bg-ink" />
             </div>
             <p className="mt-4 max-w-[38ch] text-xs text-fg-soft">{copy.maximo}</p>
           </div>
 
           <div>
-            {/* Os dois veredictos com data vão a vermelho: não são um grau da
-                escala, são um aviso. */}
+            {/* O aviso vai a vermelho: não é um grau da escala. */}
             <h2
               className={`font-display text-[clamp(34px,4.6vw,64px)] leading-[0.98] tracking-[-0.03em] ${
-                veredicto === "prazo" || veredicto === "bloqueado" ? "text-red-texto" : "text-ink"
+                aviso ? "text-red-texto" : "text-ink"
               }`}
             >
-              {copy.veredictos[veredicto].titulo}
+              {cabeca.titulo}
             </h2>
-            <p className="reading mt-5 max-w-[52ch] text-md text-fg-soft">{copy.veredictos[veredicto].frase}</p>
+            <p className="reading mt-5 max-w-[52ch] text-md text-fg-soft">{cabeca.frase}</p>
             <p className="mt-6 text-sm text-fg-soft">
               <span className="font-semibold text-ink">{medicao.dominio}</span>
               <span aria-hidden="true"> · </span>

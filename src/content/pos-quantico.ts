@@ -129,27 +129,6 @@ export const posQuantico = {
           en: "The part that weighs most is done: the key exchange is already post-quantum. Points are lost elsewhere, and it is all in the list.",
         },
       },
-      /*
-       * Os dois que não são graus da escala: a cadeia do certificado tem uma
-       * autoridade com chave ECDSA P-256, que o Chrome recusa a partir de 15
-       * de março de 2027. Dizem a data e mandam para a linha da lista onde
-       * está o que fazer — é lá que se distingue o certificado que caduca
-       * antes do que ainda está válido nesse dia.
-       */
-      prazo: {
-        titulo: { pt: "Com data marcada.", en: "On a deadline." },
-        frase: {
-          pt: "A 15 de março de 2027 o Chrome deixa de aceitar certificados emitidos por autoridades com chave ECDSA P-256, e o deste site vem de uma. Passa à frente do resto: o que há a fazer está em «Certificado e cadeia», na lista.",
-          en: "On 15 March 2027 Chrome stops accepting certificates issued by authorities with an ECDSA P-256 key, and this site's comes from one. It goes ahead of everything else: what to do is under “Certificate and chain”, in the list.",
-        },
-      },
-      bloqueado: {
-        titulo: { pt: "Recusado pelo Chrome.", en: "Rejected by Chrome." },
-        frase: {
-          pt: "O certificado deste site vem de uma autoridade com chave ECDSA P-256, e o Chrome deixou de as aceitar a 15 de março de 2027. Quem abre o site no Chrome vê um erro em vez da página.",
-          en: "This site's certificate comes from an authority with an ECDSA P-256 key, and Chrome stopped accepting those on 15 March 2027. Anyone opening the site in Chrome sees an error instead of the page.",
-        },
-      },
       "por-preparar": {
         titulo: { pt: "Por preparar.", en: "Not ready yet." },
         frase: {
@@ -165,6 +144,30 @@ export const posQuantico = {
     aFazer: { pt: "O que fazer", en: "What to do" },
     dias: { pt: "{n} dias", en: "{n} days" },
 
+    /*
+     * O que não é um grau da escala: a cadeia do certificado tem uma
+     * autoridade com chave ECDSA P-256, que o Chrome recusa a partir de 15
+     * de março de 2027. Dizem a data e mandam para a linha da lista onde
+     * está o que fazer — é lá que se distingue o certificado que caduca
+     * antes do que ainda está válido nesse dia. Mostram-se no lugar do
+     * veredicto.
+     */
+    avisos: {
+      prazo: {
+        titulo: { pt: "Com data marcada.", en: "On a deadline." },
+        frase: {
+          pt: "A 15 de março de 2027 o Chrome deixa de aceitar certificados emitidos por autoridades com chave ECDSA P-256, e o deste site vem de uma. Passa à frente do resto: o que há a fazer está em «Certificado e cadeia», na lista.",
+          en: "On 15 March 2027 Chrome stops accepting certificates issued by authorities with an ECDSA P-256 key, and this site's comes from one. It goes ahead of everything else: what to do is under “Certificate and chain”, in the list.",
+        },
+      },
+      bloqueado: {
+        titulo: { pt: "Recusado pelo Chrome.", en: "Rejected by Chrome." },
+        frase: {
+          pt: "O certificado deste site vem de uma autoridade com chave ECDSA P-256, e o Chrome deixou de as aceitar a 15 de março de 2027. Quem abre o site no Chrome vê um erro em vez da página.",
+          en: "This site's certificate comes from an authority with an ECDSA P-256 key, and Chrome stopped accepting those on 15 March 2027. Anyone opening the site in Chrome sees an error instead of the page.",
+        },
+      },
+    },
     criterios: {
       chaves: {
         nome: { pt: "Troca de chaves pós-quântica", en: "Post-quantum key exchange" },
