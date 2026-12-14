@@ -15,6 +15,7 @@ import {
   X509Certificate,
 } from "node:crypto";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
+import { ANCORAS_DO_CHROME, type Ancora } from "./ancoras-do-chrome";
 
 /**
  * A ligação que o Chrome faz, escrita à mão até ao certificado.
@@ -24,10 +25,16 @@ import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
  * as chaves que já vão lá dentro, as extensões. A Google faz isto mesmo — ao
  * Chrome entrega a cadeia curta, com a autoridade P-256, e a um cliente que não
  * se pareça com ele entrega a de RSA. O `tls` do Node não consegue parecer-se
- * com o Chrome: só diz o que o OpenSSL que traz dentro sabe dizer, e a chave
- * pós-quântica (X25519MLKEM768), que o Chrome manda logo no primeiro recado, só
- * existe nos OpenSSL mais novos. Medir só com ele era ler uma cadeia que quem
- * visita o site no Chrome não recebe, e dizer «sem aviso» a quem o vai ter.
+ * com o Chrome: só diz o que o OpenSSL que traz dentro sabe dizer. Não manda a
+ * lista das autoridades em que confia (`trust_anchors`), que é por onde um
+ * servidor fica a saber que pode entregar a cadeia curta, nem as assinaturas
+ * ML-DSA, e a chave pós-quântica (X25519MLKEM768) só a manda nos OpenSSL mais
+ * novos. Medir só com ele era ler uma cadeia que quem visita o site no Chrome
+ * não recebe, e dizer «sem aviso» a quem o vai ter.
+ *
+ * O recado é o do Chrome 156 (fim de 2026). Envelhece: quando o Chrome mudar o
+ * que diz, isto tem de mudar com ele, e a lista de âncoras
+ * (`ancoras-do-chrome.ts`) refaz-se com o guião que a gerou.
  *
  * Por isso o recado escreve-se aqui, peça a peça, como o Chrome o escreve. E
  * como no TLS 1.3 o certificado já vem cifrado, não chega perguntar e desligar,
@@ -53,6 +60,11 @@ export type LeituraDoChrome = {
    * poria: primeiro os que o servidor mandou, depois a raiz que os fecha.
    */
   certificados: X509Certificate[];
+  /**
+   * A fila só se fechou com uma intermédia que o Chrome traz consigo: o
+   * servidor não a mandou. Quem não é o Chrome não a tem.
+   */
+  completada: boolean;
 };
 
 const X25519MLKEM768 = 0x11ec;
@@ -73,11 +85,14 @@ const CIFRAS_13: Record<number, Cifra> = {
 };
 
 /**
- * As assinaturas que o Chrome diz saber verificar. As duas PKCS#1 (0x0401,
- * 0x0501, 0x0601) servem para os certificados da cadeia; a prova do servidor,
- * no TLS 1.3, só pode vir numa das outras.
+ * As assinaturas que o Chrome diz saber verificar, pela ordem dele. As três
+ * primeiras são as ML-DSA, pós-quânticas, que ainda nenhuma autoridade pública
+ * usa: um servidor que respondesse com uma não era lido aqui, e ficavam as
+ * outras ligações. As PKCS#1 (0x0401, 0x0501, 0x0601) servem para os
+ * certificados da cadeia; a prova do servidor, no TLS 1.3, só pode vir numa
+ * das restantes.
  */
-const ASSINATURAS = [0x0403, 0x0804, 0x0401, 0x0503, 0x0805, 0x0501, 0x0806, 0x0601];
+const ASSINATURAS = [0x0904, 0x0905, 0x0906, 0x0403, 0x0804, 0x0401, 0x0503, 0x0805, 0x0501, 0x0806, 0x0601];
 
 const PROVAS: Record<number, { resumo: string; tipo: "ec" | "rsa" }> = {
   0x0403: { resumo: "sha256", tipo: "ec" },
@@ -105,19 +120,19 @@ const extensao = (tipo: number, dados: Buffer) => Buffer.concat([u16(tipo), com1
 
 /**
  * Os valores «de enchimento» (GREASE) que o Chrome espalha pelo recado para
- * que nenhum servidor se habitue a uma lista fixa: 0x0a0a, 0x1a1a, … Cinco,
+ * que nenhum servidor se habitue a uma lista fixa: 0x0a0a, 0x1a1a, … Seis,
  * e os dois que vão como extensão não podem ser o mesmo.
  */
 function enchimentos(): number[] {
   const um = () => 0x0a0a + 0x1010 * randomInt(16);
-  const valores = [um(), um(), um(), um(), um()];
+  const valores = [um(), um(), um(), um(), um(), um()];
   while (valores[3] === valores[2]) valores[3] = um();
   return valores;
 }
 
 /** O primeiro recado do Chrome, já sem o cabeçalho do registo. */
-function primeiroRecado(dominio: string, hibrida: Buffer, classica: Buffer): Buffer {
-  const [daCifra, doGrupo, primeira, ultima, daVersao] = enchimentos();
+function primeiroRecado(dominio: string, hibrida: Buffer, classica: Buffer, ancoras: Ancora[]): Buffer {
+  const [daCifra, doGrupo, primeira, ultima, daVersao, daAssinatura] = enchimentos();
 
   const extensoes = [
     extensao(primeira, vazio),
@@ -131,7 +146,7 @@ function primeiroRecado(dominio: string, hibrida: Buffer, classica: Buffer): Buf
     // HTTP/2 primeiro, como um browser.
     extensao(0x0010, com16(Buffer.concat([com8(Buffer.from("h2")), com8(Buffer.from("http/1.1"))]))),
     extensao(0x0005, Buffer.from([1, 0, 0, 0, 0])),
-    extensao(0x000d, com16(lista16(ASSINATURAS))),
+    extensao(0x000d, com16(lista16([daAssinatura, ...ASSINATURAS]))),
     extensao(0x0012, vazio),
     // As chaves que já vão no recado: a híbrida e a clássica. É isto que o
     // OpenSSL antigo não sabe mandar.
@@ -153,6 +168,10 @@ function primeiroRecado(dominio: string, hibrida: Buffer, classica: Buffer): Buf
     // «Aceito o certificado comprimido com brotli.»
     extensao(0x001b, com8(lista16([0x0002]))),
     extensao(0x44cd, com16(com8(Buffer.from("h2")))),
+    // As autoridades em que o Chrome confia e que têm identificador. Um servidor
+    // que reconheça uma delas escolhe a cadeia que lá vai dar, e não manda o
+    // que o Chrome já tem.
+    extensao(0xca34, com16(Buffer.concat(ancoras.map((ancora) => com8(Buffer.from(ancora.id, "hex")))))),
     // O ECH de fachada: o Chrome manda-o a toda a gente, cheio de acaso.
     extensao(
       0xfe0d,
@@ -282,6 +301,26 @@ function asRaizes(): Map<string, X509Certificate[]> {
   return raizes;
 }
 
+const lidas = new WeakMap<Ancora[], X509Certificate[]>();
+
+/** As intermédias que vêm com a lista de âncoras, já lidas. */
+function embutidasDe(ancoras: Ancora[]): X509Certificate[] {
+  let certificados = lidas.get(ancoras);
+  if (!certificados) {
+    certificados = [];
+    for (const { certificado } of ancoras) {
+      if (!certificado) continue;
+      try {
+        certificados.push(new X509Certificate(Buffer.from(certificado, "base64")));
+      } catch {
+        // Uma âncora que este Node não lê fica de fora, como uma raiz.
+      }
+    }
+    lidas.set(ancoras, certificados);
+  }
+  return certificados;
+}
+
 function assinou(emissor: X509Certificate, certificado: X509Certificate): boolean {
   try {
     return certificado.checkIssued(emissor) && certificado.verify(emissor.publicKey);
@@ -295,15 +334,20 @@ const SERVE_UM_SITE = ["1.3.6.1.5.5.7.3.1", "2.5.29.37.0"];
 
 /**
  * Do certificado do site até uma autoridade conhecida, como um browser o faz:
- * em cada degrau procura-se primeiro entre as raízes de confiança, e só depois
- * entre o que o servidor mandou. É só a conferência — diz se há caminho, não
- * é a cadeia que se mostra.
+ * em cada degrau procura-se primeiro entre as raízes de confiança, depois
+ * entre o que o servidor mandou, e por fim entre as intermédias que o Chrome
+ * traz consigo — as que o servidor deixa de mandar a quem as anuncia. É só a
+ * conferência: diz se há caminho, não é a cadeia que se mostra.
  *
  * Confere menos do que o OpenSSL: não lê restrições de nome nem o comprimento
  * máximo do caminho, que o `X509Certificate` do Node não dá a ler. É por isso
  * que, quando o `tls` leu a mesma cadeia, o veredicto que fica é o dele.
  */
-function caminho(enviados: X509Certificate[], dominio: string): X509Certificate[] | null {
+function caminho(
+  enviados: X509Certificate[],
+  dominio: string,
+  embutidas: X509Certificate[],
+): X509Certificate[] | null {
   const agora = Date.now();
   const emDia = (c: X509Certificate) => Date.parse(c.validFrom) <= agora && agora <= Date.parse(c.validTo);
 
@@ -326,7 +370,7 @@ function caminho(enviados: X509Certificate[], dominio: string): X509Certificate[
       if (raiz.fingerprint256 !== deCima.fingerprint256) cadeia.push(raiz);
       return cadeia;
     }
-    const acima = enviados.find((c) => !cadeia.includes(c) && c.ca && assinou(c, deCima));
+    const acima = [...enviados, ...embutidas].find((c) => !cadeia.includes(c) && c.ca && assinou(c, deCima));
     if (!acima) return null;
     cadeia.push(acima);
     atual = acima;
@@ -350,18 +394,32 @@ const emitiu = (emissor: X509Certificate, certificado: X509Certificate) => {
  * mais comprida do que o caminho mais curto até uma raiz, e é a mesma que as
  * outras caras leem. Se aqui se devolvesse o caminho curto, a mesma cadeia
  * aparecia duas vezes na página, como se o servidor tivesse duas.
+ *
+ * Entre uma coisa e a outra entram as intermédias que o Chrome traz consigo:
+ * a um servidor que as reconheceu e não as mandou, é com elas que a fila
+ * continua.
  */
-function comoOTls(enviados: X509Certificate[]): X509Certificate[] {
+function comoOTls(
+  enviados: X509Certificate[],
+  embutidas: X509Certificate[],
+): { fila: X509Certificate[]; completada: boolean } {
   let atual = enviados[0];
   const fila = [atual];
-  const resto = enviados.slice(1);
-  for (;;) {
-    const deBaixo = atual;
-    const qual = resto.findIndex((c) => emitiu(c, deBaixo));
-    if (qual < 0) break;
-    atual = resto.splice(qual, 1)[0];
-    fila.push(atual);
-  }
+  const sobe = (resto: X509Certificate[], eEmissor: typeof emitiu) => {
+    for (;;) {
+      const deBaixo = atual;
+      const qual = resto.findIndex((c) => eEmissor(c, deBaixo));
+      if (qual < 0) return;
+      atual = resto.splice(qual, 1)[0];
+      fila.push(atual);
+    }
+  };
+  sobe(enviados.slice(1), emitiu);
+  const mandados = fila.length;
+  // As do Chrome não vieram do servidor: só entram com a assinatura conferida.
+  sobe([...embutidas], assinou);
+  const completada = fila.length > mandados;
+
   while (fila.length < 8 && !emitiu(atual, atual)) {
     const deBaixo = atual;
     const raiz = asRaizes()
@@ -371,7 +429,7 @@ function comoOTls(enviados: X509Certificate[]): X509Certificate[] {
     fila.push(raiz);
     atual = raiz;
   }
-  return fila.slice(0, 8);
+  return { fila: fila.slice(0, 8), completada };
 }
 
 /**
@@ -383,12 +441,15 @@ export function ligaComoOChrome(
   dominio: string,
   porta = 443,
   prazo = 5000,
+  // Só os testes passam outra lista: a do Chrome não tem autoridades de ensaio.
+  ancoras: Ancora[] = ANCORAS_DO_CHROME,
 ): Promise<LeituraDoChrome | null> {
   return new Promise((resolve) => {
+    const embutidas = embutidasDe(ancoras);
     const posQuantica = ml_kem768.keygen();
     const classica = generateKeyPairSync("x25519");
     const publica = classica.publicKey.export({ type: "spki", format: "der" }).subarray(-32);
-    const recado = primeiroRecado(dominio, Buffer.concat([posQuantica.publicKey, publica]), publica);
+    const recado = primeiroRecado(dominio, Buffer.concat([posQuantica.publicKey, publica]), publica, ancoras);
 
     let dito = false;
     const ligacao = net.connect({ host: ip, port: porta });
@@ -533,15 +594,17 @@ export function ligaComoOChrome(
           }
           case 0x0f: {
             if (!ola || !enviados || !confere(corpo)) return false;
-            acaba(
-              caminho(enviados, dominio)
-                ? {
-                    cifra: ola.cifra.nome,
-                    troca: ola.grupo === X25519 ? "X25519" : "X25519MLKEM768",
-                    certificados: comoOTls(enviados),
-                  }
-                : null,
-            );
+            if (!caminho(enviados, dominio, embutidas)) {
+              acaba(null);
+              return false;
+            }
+            const { fila, completada } = comoOTls(enviados, embutidas);
+            acaba({
+              cifra: ola.cifra.nome,
+              troca: ola.grupo === X25519 ? "X25519" : "X25519MLKEM768",
+              certificados: fila,
+              completada,
+            });
             return false;
           }
           default:

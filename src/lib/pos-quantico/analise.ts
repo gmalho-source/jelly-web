@@ -2,6 +2,7 @@ import tls from "node:tls";
 import { lookup } from "node:dns/promises";
 import { X509Certificate } from "node:crypto";
 import { falaVersao, grupoHibrido, type Versao } from "./aperto-de-mao";
+import type { Ancora } from "./ancoras-do-chrome";
 import { ligaComoOChrome } from "./como-o-chrome";
 
 /**
@@ -348,10 +349,16 @@ function liga(ip: string, dominio: string, porta: number, cara: Cara): Promise<L
  * A fila de certificados vem arrumada como o `tls` a arruma, para que a mesma
  * cadeia lida pelas duas vias seja reconhecida como uma só.
  */
-async function ligaComoChrome(ip: string, dominio: string, porta: number): Promise<Ligacao | null> {
-  const lida = await ligaComoOChrome(ip, dominio, porta).catch(() => null);
+async function ligaComoChrome(
+  ip: string,
+  dominio: string,
+  porta: number,
+  ancoras?: Ancora[],
+): Promise<(Ligacao & { completada: boolean }) | null> {
+  const lida = await ligaComoOChrome(ip, dominio, porta, undefined, ancoras).catch(() => null);
   if (!lida) return null;
   return {
+    completada: lida.completada,
     protocolo: "1.3",
     cifra: lida.cifra,
     troca: lida.troca,
@@ -414,8 +421,9 @@ const feitio = (cadeia: Certificado[]) =>
 
 export async function analisa(
   dominio: string,
-  // Só os testes passam isto: um servidor na própria máquina, numa porta sua.
-  local?: { ip: string; porta: number },
+  // Só os testes passam isto: um servidor na própria máquina, numa porta sua,
+  // e as autoridades de ensaio que fazem de âncoras do Chrome.
+  local?: { ip: string; porta: number; ancoras?: Ancora[] },
 ): Promise<Medicao> {
   const ip = local?.ip ?? (await enderecoDe(dominio));
   const porta = local?.porta ?? 443;
@@ -433,15 +441,29 @@ export async function analisa(
   // As versões abaixo da que se negociou, a troca híbrida — que só existe no
   // TLS 1.3 — e as outras caras perguntam-se ao mesmo tempo.
   const abaixo = ORDEM.filter((v) => ORDEM.indexOf(v) < ORDEM.indexOf(principal.protocolo)) as Exclude<Versao, "1.3">[];
-  const [hibrida, fala, moderna, soEcdsa, chrome] = await Promise.all([
+  const [hibrida, fala, moderna, soEcdsa, doChrome] = await Promise.all([
     principal.protocolo === "1.3"
       ? grupoHibrido(ip, dominio, porta).then((grupo) => grupo ?? confirmaHibrida(ip, dominio, porta))
       : Promise.resolve(null),
     Promise.all(abaixo.map((versao) => falaVersao(ip, dominio, versao, porta))),
     outra("moderna"),
     outra("so-ecdsa"),
-    principal.protocolo === "1.3" ? ligaComoChrome(ip, dominio, porta) : Promise.resolve(null),
+    principal.protocolo === "1.3" ? ligaComoChrome(ip, dominio, porta, local?.ancoras) : Promise.resolve(null),
   ]);
+
+  /*
+   * O Chrome traz consigo algumas autoridades intermédias, e fecha com elas a
+   * cadeia de um servidor que não as mande. Se o `tls` recebeu o mesmo
+   * certificado e ficou sem a cadeia, o servidor está mal montado para toda a
+   * gente que não é o Chrome — e é isso que se diz, em vez de um «válido» que
+   * só o Chrome vê.
+   */
+  const mesmaFolha = (a: Ligacao, b: Ligacao) =>
+    a.cadeia[0].de === b.cadeia[0].de && a.cadeia[0].ate === b.cadeia[0].ate && a.cadeia[0].chave === b.cadeia[0].chave;
+  const soOChromeFecha =
+    doChrome?.completada &&
+    [moderna, soEcdsa, principal].some((ligacao) => ligacao?.cadeia[0] && !ligacao.valido && mesmaFolha(ligacao, doChrome));
+  const chrome = doChrome && !soOChromeFecha ? doChrome : null;
   const tlsMin = abaixo.find((_, i) => fala[i]) ?? principal.protocolo;
 
   /*
