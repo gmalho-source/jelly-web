@@ -91,6 +91,7 @@ export default async function TestePosQuanticoPage({ params }: { params: Promise
           titulo: posQuantico.titulo[locale],
           claim: posQuantico.claim[locale],
           formulario: naLingua(posQuantico.formulario, locale),
+          contagem: naLingua(posQuantico.contagem, locale),
           resultado: naLingua(posQuantico.resultado, locale),
         }}
       />

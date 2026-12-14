@@ -5,7 +5,8 @@ import { CampoQuantico } from "@/components/CampoQuantico";
 import type { CopyDoTeste } from "@/content/pos-quantico";
 import { pushEvent } from "@/lib/gtm";
 import { dominioDe } from "@/lib/pos-quantico/dominio";
-import type { Criterio, Resultado } from "@/lib/pos-quantico/pontuacao";
+import { autoridadesP256, type Criterio, type Resultado } from "@/lib/pos-quantico/pontuacao";
+import { Contagem } from "./Contagem";
 
 type Estado =
   | { fase: "parado" }
@@ -68,7 +69,8 @@ export function TestePosQuantico({
       setEstado({ fase: "feito", resultado: corpo.resultado });
       // O domínio não vai no evento: é o que alguém escreveu, e fica cá.
       pushEvent("teste_pos_quantico", {
-        veredicto: corpo.resultado.veredicto,
+        // Quando há aviso, é ele que a pessoa vê no lugar do veredicto.
+        veredicto: corpo.resultado.aviso ?? corpo.resultado.veredicto,
         nota: corpo.resultado.total,
         origem,
       });
@@ -126,88 +128,100 @@ export function TestePosQuantico({
           </h1>
           <p className="subtitle mt-6 max-w-[56ch]">{copy.claim}</p>
 
-          <form
-            className="mt-10 border-t border-line pt-8"
-            noValidate
-            onSubmit={(evento) => {
-              evento.preventDefault();
-              void testa(valor, "caixa");
-            }}
-          >
-            <label htmlFor="site" className="eyebrow text-fg-soft">
-              {copy.formulario.rotulo}
-            </label>
-            {/* Uma peça só: a caixa e o botão dentro da mesma cápsula, que é a
-                forma dos botões da casa. O contorno de foco é da cápsula e
-                não da caixa, para se ver inteiro — um halo claro, e o
-                vermelho fica só para o erro. */}
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
-              <div
-                className={`flex w-full max-w-[640px] items-center rounded-full bg-paper p-1.5 pl-6 transition-shadow duration-200 focus-within:shadow-[0_0_0_4px_color-mix(in_oklab,var(--color-paper)_36%,transparent)] ${
-                  estado.fase === "erro" ? "shadow-[0_0_0_2px_var(--color-red)]!" : ""
-                }`}
-              >
-                <input
-                  ref={caixa}
-                  id="site"
-                  name="site"
-                  type="text"
-                  inputMode="url"
-                  autoComplete="url"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  enterKeyHint="go"
-                  placeholder={copy.formulario.exemplo}
-                  value={valor}
-                  onChange={(evento) => {
-                    setValor(evento.target.value);
-                    if (estado.fase === "erro") setEstado({ fase: "parado" });
-                  }}
-                  aria-invalid={estado.fase === "erro"}
-                  aria-describedby={estado.fase === "erro" ? "erro-site" : "nota-site"}
-                  // O browser pinta de azul o que preenche sozinho. A sombra por
-                  // dentro tapa-o com a cor da cápsula.
-                  className="min-w-0 flex-1 bg-transparent py-2.5 pr-3 text-md text-ink outline-none placeholder:text-ink/45 autofill:shadow-[inset_0_0_0_100px_var(--color-paper)] autofill:[-webkit-text-fill-color:var(--color-ink)]"
-                />
-                {/* Em ecrã estreito fica só a seta: o endereço precisa do espaço. */}
-                <button
-                  type="submit"
-                  disabled={aMedir}
-                  className="btn-pill btn-pill-ink shrink-0 justify-center max-sm:px-[18px] sm:px-7 disabled:opacity-60"
+          {/* Por baixo do fio, duas colunas com a mesma pauta — rótulo, peça,
+              nota: a caixa de um lado, e do outro a contagem para o dia em que
+              o Chrome deixa de aceitar parte dos certificados de hoje. Em ecrã
+              estreito a contagem desce para baixo da caixa. */}
+          <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-7 border-t border-line pt-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <form
+              noValidate
+              onSubmit={(evento) => {
+                evento.preventDefault();
+                void testa(valor, "caixa");
+              }}
+            >
+              <label htmlFor="site" className="eyebrow block text-fg-soft">
+                {copy.formulario.rotulo}
+              </label>
+              {/* Uma peça só: a caixa e o botão dentro da mesma cápsula, que é a
+                  forma dos botões da casa. À volta, a aura de lavanda
+                  (`capsula-aura`, no globals.css): é ela o contorno de foco, da
+                  cápsula e não da caixa, para se ver inteiro — e passa a
+                  vermelho no erro. A cápsula cede largura quando «testar novo
+                  site» aparece ao lado, em vez de o atirar para a linha de
+                  baixo. */}
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
+                <div
+                  data-erro={estado.fase === "erro" ? "" : undefined}
+                  className="capsula-aura flex min-w-0 max-w-[640px] flex-1 basis-[300px] items-center rounded-full bg-paper p-1.5 pl-6"
                 >
-                  <span className="max-sm:sr-only">{aMedir ? copy.formulario.aTestar : copy.formulario.testar}</span>
-                  <span aria-hidden="true" className={aMedir ? "sm:hidden" : ""}>
-                    {aMedir ? "…" : "→"}
-                  </span>
-                </button>
+                  <input
+                    ref={caixa}
+                    id="site"
+                    name="site"
+                    type="text"
+                    inputMode="url"
+                    autoComplete="url"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="go"
+                    placeholder={copy.formulario.exemplo}
+                    value={valor}
+                    onChange={(evento) => {
+                      setValor(evento.target.value);
+                      if (estado.fase === "erro") setEstado({ fase: "parado" });
+                    }}
+                    aria-invalid={estado.fase === "erro"}
+                    aria-describedby={estado.fase === "erro" ? "erro-site" : "nota-site"}
+                    // O browser pinta de azul o que preenche sozinho. A sombra por
+                    // dentro tapa-o com a cor da cápsula.
+                    className="min-w-0 flex-1 bg-transparent py-2.5 pr-3 text-md text-ink outline-none placeholder:text-ink/45 autofill:shadow-[inset_0_0_0_100px_var(--color-paper)] autofill:[-webkit-text-fill-color:var(--color-ink)]"
+                  />
+                  {/* Em ecrã estreito fica só a seta: o endereço precisa do espaço. */}
+                  <button
+                    type="submit"
+                    disabled={aMedir}
+                    className="btn-pill btn-pill-ink shrink-0 justify-center max-sm:px-[18px] sm:px-7 disabled:opacity-60"
+                  >
+                    <span className="max-sm:sr-only">{aMedir ? copy.formulario.aTestar : copy.formulario.testar}</span>
+                    <span aria-hidden="true" className={aMedir ? "sm:hidden" : ""}>
+                      {aMedir ? "…" : "→"}
+                    </span>
+                  </button>
+                </div>
+                {estado.fase === "feito" ? (
+                  <button type="button" onClick={novo} className="btn-pill btn-pill-line px-4 py-2.5 text-[10px]">
+                    <span aria-hidden="true">↺</span>
+                    {copy.formulario.novo}
+                  </button>
+                ) : null}
               </div>
-              {estado.fase === "feito" ? (
-                <button type="button" onClick={novo} className="btn-pill btn-pill-line px-4 py-2.5 text-[10px]">
-                  <span aria-hidden="true">↺</span>
-                  {copy.formulario.novo}
-                </button>
-              ) : null}
-            </div>
 
-            {/* Uma linha só por baixo da caixa, que muda com o que se passa:
-                a nota, o que está a acontecer, ou o que correu mal. */}
-            <div className="mt-4 min-h-[3lh] max-w-[62ch] text-sm sm:min-h-[2lh]" aria-live="polite">
-              {estado.fase === "erro" ? (
-                <p id="erro-site" role="alert" className="text-coral">
-                  {copy.formulario.erros[estado.erro]}
-                </p>
-              ) : aMedir ? (
-                <p className="text-fg">
-                  {copy.formulario.aMedir.replace("{dominio}", estado.dominio)}
-                </p>
-              ) : (
-                <p id="nota-site" className="text-fg-soft">
-                  {copy.formulario.nota}
-                </p>
-              )}
-            </div>
-          </form>
+              {/* Uma linha só por baixo da caixa, que muda com o que se passa:
+                  a nota, o que está a acontecer, ou o que correu mal. */}
+              <div className="mt-4 min-h-[3lh] max-w-[62ch] text-sm sm:min-h-[2lh]" aria-live="polite">
+                {estado.fase === "erro" ? (
+                  <p id="erro-site" role="alert" className="text-coral">
+                    {copy.formulario.erros[estado.erro]}
+                  </p>
+                ) : aMedir ? (
+                  <p className="text-fg">
+                    {copy.formulario.aMedir.replace("{dominio}", estado.dominio)}
+                  </p>
+                ) : (
+                  <p id="nota-site" className="text-fg-soft">
+                    {copy.formulario.nota}
+                  </p>
+                )}
+              </div>
+            </form>
+            <Contagem
+              copy={copy.contagem}
+              locale={locale}
+              className="max-lg:border-t max-lg:border-line max-lg:pt-7 lg:border-l lg:border-line lg:pl-12"
+            />
+          </div>
         </div>
       </header>
 
@@ -248,14 +262,30 @@ function Resposta({
   outro: () => void;
 }) {
   const { medicao, criterios, total, veredicto } = resultado;
+  /*
+   * O que se diz em grande: o aviso, quando há, e senão o veredicto. As duas
+   * leituras têm rede: a resposta vem sempre do código mais recente, e uma
+   * página aberta desde antes pode receber um nome que ainda não conhece. Não
+   * o saber dizer não é razão para deitar a página abaixo.
+   */
+  const aviso = resultado.aviso ? copy.avisos[resultado.aviso] : undefined;
+  const cabeca = aviso ?? copy.veredictos[veredicto] ?? copy.veredictos["por-preparar"];
   const data = new Intl.DateTimeFormat(locale === "pt" ? "pt-PT" : "en-GB", { dateStyle: "long", timeStyle: "short" });
   const dia = new Intl.DateTimeFormat(locale === "pt" ? "pt-PT" : "en-GB", { dateStyle: "long" });
 
-  // O que há a pedir ao alojamento, pela ordem em que pesa.
+  /*
+   * O que há a pedir ao alojamento, pela ordem em que pesa. A linha do
+   * certificado mostra um estado só — o pior —, mas os pedidos saem do que se
+   * mediu: um certificado fora de prazo debaixo de uma autoridade P-256 tem
+   * dois problemas, e quem o renovar na mesma cadeia resolve um e fica com o
+   * outro. O mesmo para a cadeia por fechar.
+   */
   const estado = (chave: Criterio["chave"]) => criterios.find((c) => c.chave === chave)?.estado;
+  const recusadas = autoridadesP256(medicao.cadeia);
   const pedidos = [
     estado("certificado") === "invalido" || estado("certificado") === "fraco" ? copy.mensagem.pedidos.certificado : null,
-    estado("certificado") === "cadeia-incompleta" ? copy.mensagem.pedidos.cadeia : null,
+    recusadas.length ? copy.mensagem.pedidos.p256 : null,
+    medicao.certificado.cadeiaIncompleta && estado("certificado") !== "invalido" ? copy.mensagem.pedidos.cadeia : null,
     estado("chaves") === "sem-tls13" ? copy.mensagem.pedidos.tls13 : null,
     estado("chaves") !== "hibrida" ? copy.mensagem.pedidos.hibrida : null,
     ["antigas-ligadas", "tls12-e-antigas", "so-antigas"].includes(estado("versoes") ?? "") ? copy.mensagem.pedidos.antigas : null,
@@ -282,17 +312,25 @@ function Resposta({
             {/* A régua: até onde a nota chega, e o traço dos 95, que é onde
                 hoje se pode chegar. */}
             <div className="relative mt-8 h-1.5 w-full max-w-[340px] bg-paper-3" aria-hidden="true">
-              <span className={`absolute inset-y-0 left-0 ${COR[veredicto]}`} style={{ width: `${total}%` }} />
+              <span
+                className={`absolute inset-y-0 left-0 ${aviso ? "bg-red" : (COR[veredicto] ?? "bg-red")}`}
+                style={{ width: `${total}%` }}
+              />
               <span className="absolute -inset-y-1.5 left-[95%] w-px bg-ink" />
             </div>
             <p className="mt-4 max-w-[38ch] text-xs text-fg-soft">{copy.maximo}</p>
           </div>
 
           <div>
-            <h2 className="font-display text-[clamp(34px,4.6vw,64px)] leading-[0.98] tracking-[-0.03em] text-ink">
-              {copy.veredictos[veredicto].titulo}
+            {/* O aviso vai a vermelho: não é um grau da escala. */}
+            <h2
+              className={`font-display text-[clamp(34px,4.6vw,64px)] leading-[0.98] tracking-[-0.03em] ${
+                aviso ? "text-red-texto" : "text-ink"
+              }`}
+            >
+              {cabeca.titulo}
             </h2>
-            <p className="reading mt-5 max-w-[52ch] text-md text-fg-soft">{copy.veredictos[veredicto].frase}</p>
+            <p className="reading mt-5 max-w-[52ch] text-md text-fg-soft">{cabeca.frase}</p>
             <p className="mt-6 text-sm text-fg-soft">
               <span className="font-semibold text-ink">{medicao.dominio}</span>
               <span aria-hidden="true"> · </span>
@@ -401,7 +439,10 @@ function Resposta({
               >
                 <span className="text-fg-soft">{copy.detalhes.papeis[certificado.papel]}</span>
                 <span className="break-words font-semibold text-ink">{certificado.nome || "—"}</span>
-                <span className="text-ink">{certificado.chave}</span>
+                {/* A vermelho, a chave da autoridade que o Chrome recusa. */}
+                <span className={recusadas.includes(certificado) ? "font-semibold text-red-texto" : "text-ink"}>
+                  {certificado.chave}
+                </span>
                 <span className="text-fg-soft">{dia.format(new Date(certificado.ate))}</span>
               </li>
             ))}

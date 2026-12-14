@@ -2009,3 +2009,57 @@ body:has([data-pagina="contactos"]) .pilula-chegada { display: block; }
   .inq-escala { grid-template-columns: repeat(var(--passos), minmax(0, 1fr)); }
   .inq-escala .inq-opcao { min-height: 56px; }
 }
+
+/* ── A cápsula do teste pós-quântico ───────────────────────────────────────
+   Uma aura de lavanda à volta da caixa do endereço. É a cor da luz do
+   `CampoQuantico` que está por trás, para a caixa e o fundo se lerem como a
+   mesma coisa — e o vermelho fica livre para dizer que o endereço não serve.
+
+   São três peças: um fio junto à borda, que é sombra sem desfoque, e duas
+   cópias da forma da cápsula por trás dela, desfocadas — uma curta e viva, a
+   outra larga e ténue. A primeira versão era toda em `box-shadow`, e via-se a
+   costura: uma sombra desfocada acaba a régua onde o desfoque acaba, e com
+   quatro camadas sobre tinta ficavam quatro retângulos à volta da caixa. Um
+   `filter: blur` desvanece até ao fim.
+
+   As cópias vão para trás com `z-index: -1` e a cápsula não abre contexto de
+   empilhamento, de propósito: se abrisse, o «atrás» passava a ser atrás do
+   texto mas à frente do fundo claro, e a caixa ficava lilás por dentro. Quem
+   as segura é o `isolate` do topo.
+
+   Está parada, porque está no ecrã quando a página abre. Só muda com o que a
+   pessoa faz: acende com o foco, e passa a vermelho no erro. */
+.capsula-aura {
+  --aura: var(--color-lavender);
+  position: relative;
+  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--aura) 85%, transparent);
+  transition: box-shadow 260ms var(--ease-out);
+}
+.capsula-aura::before,
+.capsula-aura::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--aura);
+  pointer-events: none;
+  transition: opacity 260ms var(--ease-out), background-color 260ms var(--ease-out);
+}
+.capsula-aura::before {
+  inset: -3px;
+  filter: blur(14px);
+  opacity: 0.55;
+}
+.capsula-aura::after {
+  inset: -14px -4px;
+  filter: blur(54px);
+  opacity: 0.34;
+}
+.capsula-aura:focus-within {
+  box-shadow: 0 0 0 3px var(--aura);
+}
+.capsula-aura:focus-within::before { opacity: 0.8; }
+.capsula-aura:focus-within::after { opacity: 0.5; }
+.capsula-aura[data-erro] {
+  --aura: var(--color-red);
+}
