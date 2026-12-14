@@ -278,6 +278,8 @@ type Ligacao = {
   cadeiaIncompleta: boolean;
   /** O certificado que veio é deste domínio. */
   doDominio: boolean;
+  /** A impressão digital do certificado do site: é por ela que se sabe se duas ligações receberam o mesmo. */
+  folha: string;
   cadeia: Certificado[];
 };
 
@@ -330,6 +332,7 @@ function liga(ip: string, dominio: string, porta: number, cara: Cara): Promise<L
           erro,
           cadeiaIncompleta: soFaltaACadeia(erro, folha, dominio),
           doDominio: eDoDominio(folha, dominio),
+          folha: new X509Certificate(folha.raw).fingerprint256,
           cadeia: cadeiaDe(emFila(folha)),
         });
         ligacao.end();
@@ -366,6 +369,7 @@ async function ligaComoChrome(
     erro: null,
     cadeiaIncompleta: false,
     doDominio: true,
+    folha: lida.certificados[0].fingerprint256,
     cadeia: cadeiaDe(lida.certificados.map((certificado) => certificado.toLegacyObject())),
   };
 }
@@ -453,17 +457,26 @@ export async function analisa(
 
   /*
    * O Chrome traz consigo algumas autoridades intermédias, e fecha com elas a
-   * cadeia de um servidor que não as mande. Se o `tls` recebeu o mesmo
-   * certificado e ficou sem a cadeia, o servidor está mal montado para toda a
-   * gente que não é o Chrome — e é isso que se diz, em vez de um «válido» que
-   * só o Chrome vê.
+   * cadeia de um servidor que não as mande. Se o `tls` recebeu esse mesmo
+   * certificado — o mesmo, pela impressão digital, e não um parecido — e em
+   * nenhuma das caras lhe achou a cadeia, o servidor está mal montado para
+   * toda a gente que não é o Chrome. Diz-se isso, em vez de um «válido» que só
+   * o Chrome vê: fica o veredicto do `tls`.
+   *
+   * A cadeia que se mostra, mesmo assim, é a que o Chrome fechou. É por ela
+   * que ele abre o site, e se lá estiver uma autoridade P-256 é por ela que o
+   * vai recusar — coisa que o certificado sozinho, que foi tudo o que o `tls`
+   * recebeu, não deixa ver.
    */
-  const mesmaFolha = (a: Ligacao, b: Ligacao) =>
-    a.cadeia[0].de === b.cadeia[0].de && a.cadeia[0].ate === b.cadeia[0].ate && a.cadeia[0].chave === b.cadeia[0].chave;
-  const soOChromeFecha =
-    doChrome?.completada &&
-    [moderna, soEcdsa, principal].some((ligacao) => ligacao?.cadeia[0] && !ligacao.valido && mesmaFolha(ligacao, doChrome));
-  const chrome = doChrome && !soOChromeFecha ? doChrome : null;
+  const comAMesma = doChrome?.completada
+    ? [moderna, principal, soEcdsa].filter((ligacao): ligacao is Ligacao => ligacao?.folha === doChrome.folha)
+    : [];
+  const soOChromeFecha = comAMesma.length > 0 && comAMesma.every((ligacao) => !ligacao.valido);
+  const semCadeia = new Set(soOChromeFecha ? comAMesma : []);
+  const chrome: Ligacao | null =
+    doChrome && soOChromeFecha
+      ? { ...doChrome, valido: false, erro: comAMesma[0].erro, cadeiaIncompleta: comAMesma[0].cadeiaIncompleta }
+      : doChrome;
   const tlsMin = abaixo.find((_, i) => fala[i]) ?? principal.protocolo;
 
   /*
@@ -485,7 +498,7 @@ export async function analisa(
   const caduca = (ligacao: Ligacao) => Date.parse(ligacao.cadeia[0]?.ate ?? "") || 0;
   const porFeitio = new Map<string, Ligacao>();
   for (const ligacao of [doTls, moderna, soEcdsa, principal, chrome]) {
-    if (!ligacao || (ligacao !== preferida && !ligacao.doDominio)) continue;
+    if (!ligacao || semCadeia.has(ligacao) || (ligacao !== preferida && !ligacao.doDominio)) continue;
     const guardada = porFeitio.get(feitio(ligacao.cadeia));
     if (!guardada || caduca(ligacao) > caduca(guardada)) porFeitio.set(feitio(ligacao.cadeia), ligacao);
   }
