@@ -53,8 +53,8 @@ rato sair, e o ciclo parado a partir daí — um fundo que pinta sessenta vezes 
 segundo uma imagem que não muda gasta bateria para nada.
 
 Ao lado da caixa do mesmo topo, a `Contagem`: os dias, horas, minutos e
-segundos que faltam para 15 de março de 2027, o dia em que os certificados
-passam a durar 100 dias. É a única coisa da casa que se mexe sozinha e sem
+segundos que faltam para 15 de março de 2027, o dia em que o Chrome deixa de
+aceitar parte dos certificados de hoje. É a única coisa da casa que se mexe sozinha e sem
 parar, e só se aceita porque é um relógio — o número é o conteúdo, não um
 efeito. Três cuidados. O servidor não sabe as horas (a página serve-se de
 cache), e por isso escreve o lugar da contagem invisível e os números chegam

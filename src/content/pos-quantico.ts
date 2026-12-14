@@ -73,12 +73,15 @@ export const posQuantico = {
   },
 
   /*
-   * A contagem do topo. A 15 de março de 2027 o prazo máximo de um certificado
-   * novo desce de 200 para 100 dias — o segundo degrau do calendário que os
-   * browsers impuseram às autoridades (CA/Browser Forum, SC-081v3), e o que
-   * apanha quem ainda renova à mão. Até lá conta-se o que falta; a partir
+   * A contagem do topo. A 15 de março de 2027 o Chrome deixa de aceitar
+   * certificados cuja cadeia tenha uma autoridade com chave ECDSA P-256 (ver
+   * `lib/pos-quantico/calendario.ts`). Até lá conta-se o que falta; a partir
    * desse dia a mesma faixa passa a dizer desde quando está em vigor, sem
    * ninguém ter de se lembrar de a mudar.
+   *
+   * O texto não diz «ECDSA P-256» antes do dia: quem chega ao topo ainda não
+   * sabe o que isso é, e o que lhe interessa é que há certificados de hoje que
+   * deixam de servir e que o teste diz se o seu é um deles.
    */
   contagem: {
     // «Falta um dia», «faltam dois»: o verbo segue a primeira casa que não está a zero.
@@ -93,13 +96,13 @@ export const posQuantico = {
       segundos: { pt: "seg", en: "sec" },
     },
     ate: {
-      pt: "para {data}, o dia em que os certificados novos passam a durar 100 dias no máximo.",
-      en: "until {data}, the day new certificates are capped at 100 days.",
+      pt: "para {data}, o dia em que o Chrome deixa de aceitar parte dos certificados de hoje. O teste diz se o seu é um deles.",
+      en: "until {data}, the day Chrome stops accepting some of today's certificates. The test tells you whether yours is one of them.",
     },
     emVigor: { pt: "Em vigor desde", en: "In force since" },
     depois: {
-      pt: "Os certificados novos duram 100 dias no máximo. O teste mostra se o seu já cumpre.",
-      en: "New certificates last 100 days at most. The test shows whether yours already complies.",
+      pt: "O Chrome já não aceita certificados de autoridades com chave ECDSA P-256. O teste diz se o seu é um deles.",
+      en: "Chrome no longer accepts certificates from authorities with an ECDSA P-256 key. The test tells you whether yours is one of them.",
     },
   },
 
@@ -124,6 +127,27 @@ export const posQuantico = {
         frase: {
           pt: "A parte que mais pesa está feita: a troca de chaves já é pós-quântica. Os pontos perdem-se no resto, e está tudo na lista.",
           en: "The part that weighs most is done: the key exchange is already post-quantum. Points are lost elsewhere, and it is all in the list.",
+        },
+      },
+      /*
+       * Os dois que não são graus da escala: a cadeia do certificado tem uma
+       * autoridade com chave ECDSA P-256, que o Chrome recusa a partir de 15
+       * de março de 2027. Dizem a data e mandam para a linha da lista onde
+       * está o que fazer — é lá que se distingue o certificado que caduca
+       * antes do que ainda está válido nesse dia.
+       */
+      prazo: {
+        titulo: { pt: "Com data marcada.", en: "On a deadline." },
+        frase: {
+          pt: "A 15 de março de 2027 o Chrome deixa de aceitar certificados emitidos por autoridades com chave ECDSA P-256, e o deste site vem de uma. Passa à frente do resto: o que há a fazer está em «Certificado e cadeia», na lista.",
+          en: "On 15 March 2027 Chrome stops accepting certificates issued by authorities with an ECDSA P-256 key, and this site's comes from one. It goes ahead of everything else: what to do is under “Certificate and chain”, in the list.",
+        },
+      },
+      bloqueado: {
+        titulo: { pt: "Recusado pelo Chrome.", en: "Rejected by Chrome." },
+        frase: {
+          pt: "O certificado deste site vem de uma autoridade com chave ECDSA P-256, e o Chrome deixou de as aceitar a 15 de março de 2027. Quem abre o site no Chrome vê um erro em vez da página.",
+          en: "This site's certificate comes from an authority with an ECDSA P-256 key, and Chrome stopped accepting those on 15 March 2027. Anyone opening the site in Chrome sees an error instead of the page.",
         },
       },
       "por-preparar": {
@@ -219,7 +243,7 @@ export const posQuantico = {
         },
       },
       certificado: {
-        nome: { pt: "Chave do certificado", en: "Certificate key" },
+        nome: { pt: "Certificado e cadeia", en: "Certificate and chain" },
         estados: {
           "pos-quantico": {
             frase: {
@@ -239,8 +263,45 @@ export const posQuantico = {
               en: "The certificate key is too short, even by today's standards.",
             },
             acao: {
-              pt: "Peça um certificado novo, com chave RSA de 2048 bits ou ECDSA P-256.",
-              en: "Ask for a new certificate, with a 2048-bit RSA or an ECDSA P-256 key.",
+              pt: "Peça um certificado novo, com chave RSA de 2048 bits ou ECDSA P-384.",
+              en: "Ask for a new certificate, with a 2048-bit RSA or an ECDSA P-384 key.",
+            },
+          },
+          /*
+           * A regra do Chrome para as autoridades com chave ECDSA P-256. Três
+           * frases para três tempos: o certificado que ainda está válido no
+           * dia, o que caduca antes, e o dia já passado. Em todas se diz que a
+           * chave do próprio site não conta, porque é a primeira confusão de
+           * quem lê «P-256» no seu certificado.
+           */
+          "p256-apanhado": {
+            frase: {
+              pt: "O certificado é válido hoje, mas foi emitido por uma autoridade com chave ECDSA P-256, e a 15 de março de 2027 o Chrome deixa de aceitar essas cadeias — também para certificados emitidos antes. Este ainda está válido nesse dia: quem abrir o site no Chrome passa a ver um erro de certificado. A chave do próprio site não conta para esta regra, só as das autoridades.",
+              en: "The certificate is valid today, but it was issued by an authority with an ECDSA P-256 key, and on 15 March 2027 Chrome stops accepting those chains — including for certificates issued earlier. This one is still valid on that day: anyone opening the site in Chrome will see a certificate error. The site's own key does not count for this rule, only the authorities' keys.",
+            },
+            acao: {
+              pt: "Peça já um certificado novo, emitido por uma cadeia RSA ou ECDSA P-384. Quem trata disto é quem emite o certificado: o alojamento ou o CDN.",
+              en: "Ask now for a new certificate, issued from an RSA or ECDSA P-384 chain. Whoever issues the certificate handles this: the host or the CDN.",
+            },
+          },
+          "p256-a-renovar": {
+            frase: {
+              pt: "O certificado foi emitido por uma autoridade com chave ECDSA P-256, e a 15 de março de 2027 o Chrome deixa de aceitar essas cadeias. Este caduca antes desse dia, e por isso não chega a ser recusado: o que conta é de onde sai o próximo. A chave do próprio site não conta para esta regra, só as das autoridades.",
+              en: "The certificate was issued by an authority with an ECDSA P-256 key, and on 15 March 2027 Chrome stops accepting those chains. This one expires before that day, so it never gets rejected: what matters is where the next one comes from. The site's own key does not count for this rule, only the authorities' keys.",
+            },
+            acao: {
+              pt: "Confirme com o alojamento ou o CDN que a próxima renovação sai de uma cadeia RSA ou ECDSA P-384, e volte a testar depois de renovar. O Chrome avisou que pode antecipar a data.",
+              en: "Check with the host or the CDN that the next renewal comes from an RSA or ECDSA P-384 chain, and test again after it renews. Chrome has warned it may bring the date forward.",
+            },
+          },
+          "p256-bloqueado": {
+            frase: {
+              pt: "Desde 15 de março de 2027 o Chrome recusa certificados emitidos por autoridades com chave ECDSA P-256, e o deste site vem de uma. Quem o abre no Chrome vê um erro de certificado.",
+              en: "Since 15 March 2027 Chrome rejects certificates issued by authorities with an ECDSA P-256 key, and this site's comes from one. Anyone opening it in Chrome sees a certificate error.",
+            },
+            acao: {
+              pt: "Isto resolve-se antes de tudo o resto: um certificado novo, emitido por uma cadeia RSA ou ECDSA P-384.",
+              en: "Fix this before anything else: a new certificate, issued from an RSA or ECDSA P-384 chain.",
             },
           },
           "cadeia-incompleta": {
@@ -325,8 +386,12 @@ export const posQuantico = {
         tls13: { pt: "ligar o TLS 1.3", en: "enable TLS 1.3" },
         antigas: { pt: "desligar o TLS 1.0 e o TLS 1.1", en: "disable TLS 1.0 and TLS 1.1" },
         certificado: {
-          pt: "emitir um certificado válido para este domínio, com chave RSA de 2048 bits ou ECDSA P-256",
-          en: "issue a valid certificate for this domain, with a 2048-bit RSA or an ECDSA P-256 key",
+          pt: "emitir um certificado válido para este domínio, com chave RSA de 2048 bits ou ECDSA P-384",
+          en: "issue a valid certificate for this domain, with a 2048-bit RSA or an ECDSA P-384 key",
+        },
+        p256: {
+          pt: "emitir o certificado a partir de uma cadeia sem autoridades com chave ECDSA P-256 (RSA ou ECDSA P-384), porque o Chrome recusa essas cadeias a partir de 15 de março de 2027",
+          en: "issue the certificate from a chain with no ECDSA P-256 authority keys (RSA or ECDSA P-384), because Chrome rejects those chains from 15 March 2027",
         },
         cadeia: {
           pt: "instalar a cadeia completa do certificado, com o certificado intermédio",
@@ -401,11 +466,11 @@ export const posQuantico = {
         },
       },
       {
-        nome: { pt: "Chave do certificado", en: "Certificate key" },
+        nome: { pt: "Certificado e cadeia", en: "Certificate and chain" },
         pontos: { pt: "15 pontos", en: "15 points" },
         corpo: {
-          pt: "O certificado é válido e tem uma chave sólida? RSA e ECDSA valem o mesmo aqui — para um computador quântico são a mesma porta. Os últimos cinco pontos ficam à espera dos certificados pós-quânticos.",
-          en: "Is the certificate valid, with a solid key? RSA and ECDSA score the same here — to a quantum computer they are the same door. The last five points wait for post-quantum certificates.",
+          pt: "O certificado é válido, tem uma chave sólida, e as autoridades que o assinam vão continuar a ser aceites? A 15 de março de 2027 o Chrome deixa de aceitar cadeias com autoridades de chave ECDSA P-256, e um site nessas condições tem veredicto próprio, seja qual for a soma. Na chave do próprio site, RSA e ECDSA valem o mesmo — para um computador quântico são a mesma porta. Os últimos cinco pontos ficam à espera dos certificados pós-quânticos.",
+          en: "Is the certificate valid, with a solid key, and will the authorities that sign it keep being accepted? On 15 March 2027 Chrome stops accepting chains with ECDSA P-256 authority keys, and a site in that position gets its own verdict, whatever the sum. For the site's own key, RSA and ECDSA score the same — to a quantum computer they are the same door. The last five points wait for post-quantum certificates.",
         },
       },
       {
@@ -496,6 +561,13 @@ export const posQuantico = {
       resposta: {
         pt: "Quase nunca. A ligação segura é feita pelo servidor, ou pela rede que está à frente dele, antes de o site entrar em cena. Resolve-se com um pedido ao alojamento, com uma atualização do servidor ou pondo o site atrás de um CDN. O conteúdo, o desenho e o endereço ficam como estão.",
         en: "Almost never. The secure connection is made by the server, or by the network in front of it, before the site comes into play. It is fixed with a request to the host, a server update, or by putting the site behind a CDN. Content, design and address stay as they are.",
+      },
+    },
+    {
+      pergunta: { pt: "O que muda a 15 de março de 2027?", en: "What changes on 15 March 2027?" },
+      resposta: {
+        pt: "Duas coisas, no mesmo dia. A que pode deitar um site abaixo: o Chrome deixa de aceitar certificados cuja cadeia tenha uma autoridade de certificação, raiz ou intermédia, com chave ECDSA P-256. A chave do próprio site não conta, e a regra apanha também os certificados emitidos antes — quem ainda tiver um nesse dia passa a mostrar um erro de certificado no Chrome. O Chrome anunciou-o em dezembro de 2026, como passo para algoritmos mais fortes a caminho do pós-quântico, e avisou que pode antecipar a data. Na altura eram cerca de um quarto dos certificados em uso, quase todos a caducar antes do dia: a maior parte resolve-se na renovação, desde que a autoridade já tenha mudado de cadeia. A outra: o prazo máximo de um certificado novo desce de 200 para 100 dias. O teste vê as duas — a cadeia em «Certificado e cadeia», o prazo em «Renovação do certificado».",
+        en: "Two things, on the same day. The one that can take a site down: Chrome stops accepting certificates whose chain includes a certificate authority, root or intermediate, with an ECDSA P-256 key. The site's own key does not count, and the rule also catches certificates issued earlier — anyone still using one that day starts showing a certificate error in Chrome. Chrome announced it in December 2026, as a step towards stronger algorithms on the way to post-quantum, and warned it may bring the date forward. At the time that was about a quarter of the certificates in use, nearly all due to expire before the day: most are sorted at renewal, as long as the authority has moved to another chain by then. The other: the maximum lifetime of a new certificate drops from 200 to 100 days. The test looks at both — the chain under “Certificate and chain”, the lifetime under “Certificate renewal”.",
       },
     },
     {

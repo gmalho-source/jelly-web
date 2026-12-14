@@ -5,7 +5,7 @@ import { CampoQuantico } from "@/components/CampoQuantico";
 import type { CopyDoTeste } from "@/content/pos-quantico";
 import { pushEvent } from "@/lib/gtm";
 import { dominioDe } from "@/lib/pos-quantico/dominio";
-import type { Criterio, Resultado } from "@/lib/pos-quantico/pontuacao";
+import { autoridadesP256, type Criterio, type Resultado } from "@/lib/pos-quantico/pontuacao";
 import { Contagem } from "./Contagem";
 
 type Estado =
@@ -129,8 +129,8 @@ export function TestePosQuantico({
 
           {/* Por baixo do fio, duas colunas com a mesma pauta — rótulo, peça,
               nota: a caixa de um lado, e do outro a contagem para o dia em que
-              os certificados passam a durar 100 dias. Em ecrã estreito a
-              contagem desce para baixo da caixa. */}
+              o Chrome deixa de aceitar parte dos certificados de hoje. Em ecrã
+              estreito a contagem desce para baixo da caixa. */}
           <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-7 border-t border-line pt-8 lg:grid-cols-[minmax(0,1fr)_340px]">
             <form
               noValidate
@@ -243,6 +243,8 @@ const COR = {
   preparado: "bg-chartreuse",
   "a-caminho": "bg-lavender",
   "por-preparar": "bg-red",
+  prazo: "bg-red",
+  bloqueado: "bg-red",
 } as const;
 
 function Resposta({
@@ -268,12 +270,14 @@ function Resposta({
   const estado = (chave: Criterio["chave"]) => criterios.find((c) => c.chave === chave)?.estado;
   const pedidos = [
     estado("certificado") === "invalido" || estado("certificado") === "fraco" ? copy.mensagem.pedidos.certificado : null,
+    estado("certificado")?.startsWith("p256-") ? copy.mensagem.pedidos.p256 : null,
     estado("certificado") === "cadeia-incompleta" ? copy.mensagem.pedidos.cadeia : null,
     estado("chaves") === "sem-tls13" ? copy.mensagem.pedidos.tls13 : null,
     estado("chaves") !== "hibrida" ? copy.mensagem.pedidos.hibrida : null,
     ["antigas-ligadas", "tls12-e-antigas", "so-antigas"].includes(estado("versoes") ?? "") ? copy.mensagem.pedidos.antigas : null,
     estado("validade") !== "curta" ? copy.mensagem.pedidos.renovacao : null,
   ].filter((pedido): pedido is string => Boolean(pedido));
+  const recusadas = autoridadesP256(medicao.cadeia);
   const mensagem = [
     copy.mensagem.abre.replace("{dominio}", medicao.dominio),
     ...pedidos.map((pedido) => `— ${pedido};`),
@@ -302,7 +306,13 @@ function Resposta({
           </div>
 
           <div>
-            <h2 className="font-display text-[clamp(34px,4.6vw,64px)] leading-[0.98] tracking-[-0.03em] text-ink">
+            {/* Os dois veredictos com data vão a vermelho: não são um grau da
+                escala, são um aviso. */}
+            <h2
+              className={`font-display text-[clamp(34px,4.6vw,64px)] leading-[0.98] tracking-[-0.03em] ${
+                veredicto === "prazo" || veredicto === "bloqueado" ? "text-red-texto" : "text-ink"
+              }`}
+            >
               {copy.veredictos[veredicto].titulo}
             </h2>
             <p className="reading mt-5 max-w-[52ch] text-md text-fg-soft">{copy.veredictos[veredicto].frase}</p>
@@ -414,7 +424,10 @@ function Resposta({
               >
                 <span className="text-fg-soft">{copy.detalhes.papeis[certificado.papel]}</span>
                 <span className="break-words font-semibold text-ink">{certificado.nome || "—"}</span>
-                <span className="text-ink">{certificado.chave}</span>
+                {/* A vermelho, a chave da autoridade que o Chrome recusa. */}
+                <span className={recusadas.includes(certificado) ? "font-semibold text-red-texto" : "text-ink"}>
+                  {certificado.chave}
+                </span>
                 <span className="text-fg-soft">{dia.format(new Date(certificado.ate))}</span>
               </li>
             ))}

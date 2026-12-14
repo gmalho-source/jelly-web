@@ -1,4 +1,5 @@
-import type { Medicao } from "./analise";
+import type { Certificado, Medicao } from "./analise";
+import { CHROME_RECUSA_P256 } from "./calendario";
 
 /**
  * Do que se mediu à nota.
@@ -23,6 +24,14 @@ import type { Medicao } from "./analise";
  * renova-se sozinho, e um site que se renova sozinho recebe o certificado
  * pós-quântico no dia em que existir, sem ninguém ter de se lembrar. É isso
  * que os pontos medem — não o prazo, o automatismo que o prazo denuncia.
+ *
+ * E uma coisa que passa à frente da soma. A 15 de março de 2027 o Chrome
+ * deixa de aceitar certificados cuja cadeia tenha uma autoridade com chave
+ * ECDSA P-256 (ver `calendario.ts`). Não é uma questão de grau: nesse dia o
+ * site deixa de abrir no browser que a maior parte das pessoas usa. Uma cadeia
+ * assim tira os pontos do certificado e, mais do que isso, tem veredicto
+ * próprio — um site com a troca híbrida ligada e 80 pontos não está «a meio
+ * caminho» se tem data marcada para deixar de abrir.
  */
 
 export const MAXIMO_HOJE = 95;
@@ -46,6 +55,9 @@ export type Estado =
   | "fraco"
   | "cadeia-incompleta"
   | "invalido"
+  | "p256-apanhado"
+  | "p256-a-renovar"
+  | "p256-bloqueado"
   // validade
   | "curta"
   | "media"
@@ -61,7 +73,12 @@ export type Criterio = {
   medido: string;
 };
 
-export type Veredicto = "preparado" | "a-caminho" | "por-preparar";
+/**
+ * Os três primeiros são graus da mesma escala. Os dois últimos não: dizem que
+ * a cadeia do certificado tem uma autoridade que o Chrome vai recusar
+ * (`prazo`) ou já recusa (`bloqueado`), e sobrepõem-se à soma.
+ */
+export type Veredicto = "preparado" | "a-caminho" | "por-preparar" | "prazo" | "bloqueado";
 
 export type Resultado = {
   dominio: string;
@@ -73,6 +90,14 @@ export type Resultado = {
 };
 
 const antiga = (versao: string) => versao === "1.0" || versao === "1.1";
+
+/**
+ * As autoridades da cadeia com chave ECDSA P-256. O certificado do próprio
+ * site fica de fora: a regra do Chrome é sobre quem assina, não sobre quem é
+ * assinado. Conta o que o servidor enviou e a raiz a que se chegou.
+ */
+export const autoridadesP256 = (cadeia: Certificado[]) =>
+  cadeia.filter((certificado) => certificado.papel !== "site" && certificado.chave === "ECDSA P-256");
 
 export function pontua(medicao: Medicao, medidoEm = new Date()): Resultado {
   const { hibrida, troca, tlsMax, tlsMin, certificado } = medicao;
@@ -119,6 +144,25 @@ export function pontua(medicao: Medicao, medidoEm = new Date()): Resultado {
    * só se resolve com outro certificado, e outro certificado traz a cadeia.
    */
   const incompleta = !certificado.valido && certificado.cadeiaIncompleta;
+
+  /*
+   * A cadeia com uma autoridade P-256, em três tempos. Depois do dia, o Chrome
+   * já a recusa. Antes dele, depende de quando o certificado acaba: se ainda
+   * estiver válido nesse dia, deixa de funcionar antes de caducar, e é preciso
+   * outro já; se caducar antes, este nunca chega a ser recusado, e o que
+   * interessa é de onde sai a renovação. Em nenhum dos três vale pontos.
+   *
+   * Fica atrás do certificado recusado e da chave fraca, que são problemas de
+   * hoje, e à frente da cadeia incompleta, que é um problema menor.
+   */
+  const p256 = autoridadesP256(medicao.cadeia);
+  const doP256 = !p256.length
+    ? null
+    : medidoEm.getTime() >= CHROME_RECUSA_P256
+      ? ("p256-bloqueado" as const)
+      : Date.parse(certificado.ate) >= CHROME_RECUSA_P256
+        ? ("p256-apanhado" as const)
+        : ("p256-a-renovar" as const);
   const doCertificado: Criterio = {
     chave: "certificado",
     maximo: 15,
@@ -126,13 +170,20 @@ export function pontua(medicao: Medicao, medidoEm = new Date()): Resultado {
       ? { pontos: 0, estado: "invalido" as const }
       : certificado.classe === "fraca"
         ? { pontos: 0, estado: "fraco" as const }
-        : incompleta
-          ? { pontos: 5, estado: "cadeia-incompleta" as const }
-          : certificado.classe === "pos-quantica"
-            ? { pontos: 15, estado: "pos-quantico" as const }
-            : { pontos: 10, estado: "classico" as const }),
+        : doP256
+          ? { pontos: 0, estado: doP256 }
+          : incompleta
+            ? { pontos: 5, estado: "cadeia-incompleta" as const }
+            : certificado.classe === "pos-quantica"
+              ? { pontos: 15, estado: "pos-quantico" as const }
+              : { pontos: 10, estado: "classico" as const }),
     medido: certificado.chave,
   };
+  // O que se mostra, nesse caso, é a autoridade e não a chave do site: é ela
+  // que está em causa, e é o nome dela que o alojamento vai querer ouvir.
+  if (doCertificado.estado === doP256) {
+    doCertificado.medido = `${p256.map((autoridade) => autoridade.nome || "?").join(", ")} · ECDSA P-256`;
+  }
 
   /*
    * Os degraus são os do calendário que os browsers impuseram às autoridades:
@@ -165,13 +216,20 @@ export function pontua(medicao: Medicao, medidoEm = new Date()): Resultado {
    * nem recusado, nem com a cadeia por fechar. Pede também que as versões
    * antigas estejam desligadas: não se diz «preparado» para o que vem a um
    * servidor que ainda aceita o que foi retirado em 2021.
+   *
+   * Antes de tudo isso, a cadeia com uma autoridade P-256: tem data marcada
+   * para deixar de abrir no Chrome, ou já deixou, e nenhuma soma diz isso.
    */
   const veredicto: Veredicto =
-    total >= 80 && certificado.valido && !antiga(tlsMin)
-      ? "preparado"
-      : hibrida && total >= 50
-        ? "a-caminho"
-        : "por-preparar";
+    doCertificado.estado === "p256-bloqueado"
+      ? "bloqueado"
+      : doCertificado.estado === "p256-apanhado" || doCertificado.estado === "p256-a-renovar"
+        ? "prazo"
+        : total >= 80 && certificado.valido && !antiga(tlsMin)
+          ? "preparado"
+          : hibrida && total >= 50
+            ? "a-caminho"
+            : "por-preparar";
 
   return { dominio: medicao.dominio, medidoEm: medidoEm.toISOString(), total, veredicto, criterios, medicao };
 }

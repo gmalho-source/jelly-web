@@ -2,13 +2,10 @@
 
 import { useSyncExternalStore } from "react";
 import type { CopyDoTeste } from "@/content/pos-quantico";
+import { CHROME_RECUSA_P256 } from "@/lib/pos-quantico/calendario";
 
-/**
- * O dia em que os certificados novos passam a durar 100 dias no máximo: 15 de
- * março de 2027, à meia-noite UTC, que é a hora a que as regras do CA/Browser
- * Forum mudam — e, nessa altura do ano, também a meia-noite de Lisboa.
- */
-const DIA = Date.UTC(2027, 2, 15);
+/** O dia que se conta: aquele em que o Chrome deixa de aceitar cadeias com autoridades P-256. */
+const DIA = CHROME_RECUSA_P256;
 
 /*
  * O relógio. Acerta-se pelo virar do segundo em vez de contar de mil em mil
@@ -32,7 +29,8 @@ const semHora = () => null;
 const dois = (n: number) => String(n).padStart(2, "0");
 
 /**
- * A contagem para os certificados de 100 dias, ao lado da caixa do teste.
+ * A contagem para o dia em que o Chrome deixa de aceitar parte dos certificados
+ * de hoje, ao lado da caixa do teste.
  *
  * Até ao dia, conta o que falta. A partir dele diz desde quando a regra está
  * em vigor — a troca faz-se sozinha, no relógio de quem está a ver.
