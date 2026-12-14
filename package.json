@@ -46,6 +46,7 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",
+    "@noble/post-quantum": "0.8.0",
     "@payloadcms/db-postgres": "^3.88.0",
     "@payloadcms/email-resend": "^3.88.0",
     "@payloadcms/next": "^3.88.0",

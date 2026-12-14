@@ -5,7 +5,7 @@ import { pontua, type Resultado } from "@/lib/pos-quantico/pontuacao";
 import { withinRateLimitOrPass } from "@/lib/billing/store";
 
 export const runtime = "nodejs";
-// Quatro ou cinco ligações a um servidor que pode estar lento: no pior caso,
+// Perto de dez ligações a um servidor que pode estar lento: no pior caso,
 // uns dezassete segundos. O limite por omissão cortava a meio.
 export const maxDuration = 30;
 
@@ -15,7 +15,7 @@ export const maxDuration = 30;
  * É um `GET` com o domínio no endereço, e não um `POST`, por uma razão só: a
  * resposta de um `GET` pode ficar guardada na rede da Vercel. Quem testa o
  * mesmo site na hora seguinte recebe a resposta que já existe, sem que esta
- * função corra nem que o servidor testado veja mais cinco ligações. O limite
+ * função corra nem que o servidor testado veja mais dez ligações. O limite
  * de pedidos conta, por isso, o que interessa contar: os testes que se fazem
  * mesmo, não as vezes que alguém abre um link partilhado.
  *
