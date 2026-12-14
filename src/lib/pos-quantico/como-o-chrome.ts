@@ -48,7 +48,10 @@ import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 export type LeituraDoChrome = {
   cifra: string;
   troca: string;
-  /** Do certificado do site à raiz, pela ordem em que se assinam. */
+  /**
+   * Do certificado do site para cima, na mesma fila em que o `tls` do Node os
+   * poria: primeiro os que o servidor mandou, depois a raiz que os fecha.
+   */
   certificados: X509Certificate[];
 };
 
@@ -287,11 +290,18 @@ function assinou(emissor: X509Certificate, certificado: X509Certificate): boolea
   }
 }
 
+/** Os dois usos que deixam um certificado servir um site: o próprio, e «qualquer um». */
+const SERVE_UM_SITE = ["1.3.6.1.5.5.7.3.1", "2.5.29.37.0"];
+
 /**
- * Do certificado do site até uma autoridade conhecida, como o OpenSSL o faz:
+ * Do certificado do site até uma autoridade conhecida, como um browser o faz:
  * em cada degrau procura-se primeiro entre as raízes de confiança, e só depois
- * entre o que o servidor mandou. É a ordem que faz com que uma cadeia com uma
- * assinatura cruzada a mais acabe na mesma raiz em que o `tls` a acaba.
+ * entre o que o servidor mandou. É só a conferência — diz se há caminho, não
+ * é a cadeia que se mostra.
+ *
+ * Confere menos do que o OpenSSL: não lê restrições de nome nem o comprimento
+ * máximo do caminho, que o `X509Certificate` do Node não dá a ler. É por isso
+ * que, quando o `tls` leu a mesma cadeia, o veredicto que fica é o dele.
  */
 function caminho(enviados: X509Certificate[], dominio: string): X509Certificate[] | null {
   const agora = Date.now();
@@ -299,6 +309,10 @@ function caminho(enviados: X509Certificate[], dominio: string): X509Certificate[
 
   const folha = enviados[0];
   if (folha.checkHost(dominio) === undefined) return null;
+  // Um certificado que diz para que serve, e não diz que serve um site, não
+  // abre num browser.
+  const usos = folha.keyUsage as string[] | undefined;
+  if (usos?.length && !usos.some((uso) => SERVE_UM_SITE.includes(uso))) return null;
 
   const cadeia = [folha];
   for (let atual = folha; cadeia.length <= 8; ) {
@@ -318,6 +332,46 @@ function caminho(enviados: X509Certificate[], dominio: string): X509Certificate[
     atual = acima;
   }
   return null;
+}
+
+const emitiu = (emissor: X509Certificate, certificado: X509Certificate) => {
+  try {
+    return certificado.checkIssued(emissor);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * A fila que o `tls` do Node montaria com os mesmos certificados: segue o que
+ * o servidor mandou, de emissor em emissor, e só no fim vai às raízes de
+ * confiança buscar quem assinou o último. Quase todos os servidores mandam uma
+ * raiz com assinatura cruzada, para os clientes antigos — por isso esta fila é
+ * mais comprida do que o caminho mais curto até uma raiz, e é a mesma que as
+ * outras caras leem. Se aqui se devolvesse o caminho curto, a mesma cadeia
+ * aparecia duas vezes na página, como se o servidor tivesse duas.
+ */
+function comoOTls(enviados: X509Certificate[]): X509Certificate[] {
+  let atual = enviados[0];
+  const fila = [atual];
+  const resto = enviados.slice(1);
+  for (;;) {
+    const deBaixo = atual;
+    const qual = resto.findIndex((c) => emitiu(c, deBaixo));
+    if (qual < 0) break;
+    atual = resto.splice(qual, 1)[0];
+    fila.push(atual);
+  }
+  while (fila.length < 8 && !emitiu(atual, atual)) {
+    const deBaixo = atual;
+    const raiz = asRaizes()
+      .get(deBaixo.issuer)
+      ?.find((c) => emitiu(c, deBaixo));
+    if (!raiz) break;
+    fila.push(raiz);
+    atual = raiz;
+  }
+  return fila.slice(0, 8);
 }
 
 /**
@@ -479,10 +533,13 @@ export function ligaComoOChrome(
           }
           case 0x0f: {
             if (!ola || !enviados || !confere(corpo)) return false;
-            const certificados = caminho(enviados, dominio);
             acaba(
-              certificados
-                ? { cifra: ola.cifra.nome, troca: ola.grupo === X25519 ? "X25519" : "X25519MLKEM768", certificados }
+              caminho(enviados, dominio)
+                ? {
+                    cifra: ola.cifra.nome,
+                    troca: ola.grupo === X25519 ? "X25519" : "X25519MLKEM768",
+                    certificados: comoOTls(enviados),
+                  }
                 : null,
             );
             return false;

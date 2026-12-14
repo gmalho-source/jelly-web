@@ -344,6 +344,9 @@ function liga(ip: string, dominio: string, porta: number, cara: Cara): Promise<L
  * dia, deste domínio, com a prova do servidor e até uma raiz conhecida — e por
  * isso o que dela vem entra como válido. Quando não chega lá devolve `null`, e
  * as outras caras dizem o que há a dizer.
+ *
+ * A fila de certificados vem arrumada como o `tls` a arruma, para que a mesma
+ * cadeia lida pelas duas vias seja reconhecida como uma só.
  */
 async function ligaComoChrome(ip: string, dominio: string, porta: number): Promise<Ligacao | null> {
   const lida = await ligaComoOChrome(ip, dominio, porta).catch(() => null);
