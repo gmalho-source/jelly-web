@@ -458,24 +458,37 @@ export async function analisa(
   /*
    * O Chrome traz consigo algumas autoridades intermédias, e fecha com elas a
    * cadeia de um servidor que não as mande. Se o `tls` recebeu esse mesmo
-   * certificado — o mesmo, pela impressão digital, e não um parecido — e em
-   * nenhuma das caras lhe achou a cadeia, o servidor está mal montado para
-   * toda a gente que não é o Chrome. Diz-se isso, em vez de um «válido» que só
-   * o Chrome vê: fica o veredicto do `tls`.
+   * certificado — o mesmo, pela impressão digital, e não um parecido —, ficou
+   * sem saber quem o assinou e em nenhuma das caras lhe achou a cadeia, o
+   * servidor está mal montado para toda a gente que não é o Chrome. Diz-se
+   * isso, em vez de um «válido» que só o Chrome vê: fica o veredicto do `tls`.
    *
    * A cadeia que se mostra, mesmo assim, é a que o Chrome fechou. É por ela
    * que ele abre o site, e se lá estiver uma autoridade P-256 é por ela que o
-   * vai recusar — coisa que o certificado sozinho, que foi tudo o que o `tls`
-   * recebeu, não deixa ver.
+   * vai recusar — coisa que o bocado de cadeia que o `tls` recebeu não deixa
+   * ver. Esse bocado sai da lista: é o princípio da mesma cadeia, não outra.
+   *
+   * Só isto conta como cadeia em falta. Uma cara que recebeu o certificado com
+   * outras autoridades por cima, ou que o recusa por outra razão — um elo
+   * caducado, por exemplo —, leu outra cadeia, e outra cadeia segue ao lado
+   * como qualquer outra, com o que tiver.
    */
+  const elo = (c: Certificado) => `${c.nome}|${c.chave}|${c.de}|${c.ate}`;
   const comAMesma = doChrome?.completada
     ? [moderna, principal, soEcdsa].filter((ligacao): ligacao is Ligacao => ligacao?.folha === doChrome.folha)
     : [];
-  const soOChromeFecha = comAMesma.length > 0 && comAMesma.every((ligacao) => !ligacao.valido);
-  const semCadeia = new Set(soOChromeFecha ? comAMesma : []);
+  const aMeio = comAMesma.filter(
+    (ligacao) =>
+      !ligacao.valido &&
+      SEM_EMISSOR.has(ligacao.erro ?? "") &&
+      ligacao.cadeia.length < doChrome!.cadeia.length &&
+      ligacao.cadeia.every((c, i) => i === 0 || elo(c) === elo(doChrome!.cadeia[i])),
+  );
+  const soOChromeFecha = aMeio.length > 0 && comAMesma.every((ligacao) => !ligacao.valido);
+  const semCadeia = new Set(soOChromeFecha ? aMeio : []);
   const chrome: Ligacao | null =
     doChrome && soOChromeFecha
-      ? { ...doChrome, valido: false, erro: comAMesma[0].erro, cadeiaIncompleta: comAMesma[0].cadeiaIncompleta }
+      ? { ...doChrome, valido: false, erro: aMeio[0].erro, cadeiaIncompleta: aMeio[0].cadeiaIncompleta }
       : doChrome;
   const tlsMin = abaixo.find((_, i) => fala[i]) ?? principal.protocolo;
 
