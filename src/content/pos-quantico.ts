@@ -168,6 +168,12 @@ export const posQuantico = {
         },
       },
     },
+    // Quando a autoridade P-256 não está na cadeia do certificado que se
+    // mostra, mas noutra que o mesmo servidor entrega.
+    p256NoutraCadeia: {
+      pt: "Não é o certificado principal deste teste: é outro que este servidor também entrega, conforme quem se liga, válido até {data}. As duas cadeias estão em «Ver o que foi lido».",
+      en: "This is not the main certificate in this test: it is another one this server also hands out, depending on who connects, valid until {data}. Both chains are under “See what was read”.",
+    },
     criterios: {
       chaves: {
         nome: { pt: "Troca de chaves pós-quântica", en: "Post-quantum key exchange" },
@@ -587,8 +593,8 @@ export const posQuantico = {
     {
       pergunta: { pt: "A cadeia é a mesma para toda a gente?", en: "Is the chain the same for everyone?" },
       resposta: {
-        pt: "Nem sempre. Um servidor pode ter mais de uma cadeia de certificados e escolher qual entrega conforme quem se liga: a um browser atual dá uma, a um programa mais antigo dá outra, mais compatível. Alguns dos maiores sites do mundo fazem-no. Por isso o teste liga-se de três maneiras — como um cliente atual, a pedir só assinaturas ECDSA, que é o que o Chrome prefere, e como um cliente antigo — e avisa se alguma das cadeias que recebe tiver uma autoridade com chave ECDSA P-256. As que forem diferentes aparecem todas em «Ver o que foi lido». Não é o mesmo que abrir o site no Chrome: há servidores que escolhem por região, ou por sinais que de fora não se conseguem imitar.",
-        en: "Not always. A server can hold more than one certificate chain and choose which one to hand out depending on who connects: a current browser gets one, an older program gets another, more compatible one. Some of the largest sites in the world do this. So the test connects in three ways — as a current client, asking for ECDSA signatures only, which is what Chrome prefers, and as an old client — and warns if any chain it receives has an authority with an ECDSA P-256 key. The ones that differ are all listed under “See what was read”. It is not the same as opening the site in Chrome: some servers choose by region, or by signals that cannot be imitated from outside.",
+        pt: "Nem sempre. Um servidor pode ter mais de uma cadeia de certificados e escolher qual entrega conforme quem se liga: a um browser atual dá uma, a um programa mais antigo dá outra, mais compatível. Alguns dos maiores sites do mundo fazem-no. Por isso o teste liga-se de quatro maneiras — a apresentar-se exatamente como o Chrome se apresenta, como um cliente atual, a pedir só assinaturas ECDSA e como um cliente antigo — e avisa se alguma das cadeias que recebe tiver uma autoridade com chave ECDSA P-256. O certificado que se mostra é o que foi entregue à ligação feita como o Chrome, sempre que ela chega ao fim; as cadeias diferentes aparecem todas em «Ver o que foi lido». Ainda assim, não é o mesmo que abrir o site no seu Chrome: há servidores que escolhem por região, e isso de fora não se imita.",
+        en: "Not always. A server can hold more than one certificate chain and choose which one to hand out depending on who connects: a current browser gets one, an older program gets another, more compatible one. Some of the largest sites in the world do this. So the test connects in four ways — introducing itself exactly as Chrome does, as a current client, asking for ECDSA signatures only, and as an old client — and warns if any chain it receives has an authority with an ECDSA P-256 key. The certificate shown is the one handed to the Chrome-like connection, whenever it completes; the chains that differ are all listed under “See what was read”. Even so, it is not the same as opening the site in your own Chrome: some servers choose by region, and that cannot be imitated from outside.",
       },
     },
     {
