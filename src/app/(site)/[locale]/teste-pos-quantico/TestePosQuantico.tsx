@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { CampoQuantico } from "@/components/CampoQuantico";
 import type { CopyDoTeste } from "@/content/pos-quantico";
 import { pushEvent } from "@/lib/gtm";
 import { dominioDe } from "@/lib/pos-quantico/dominio";
-import { autoridadesP256, type Criterio, type Resultado } from "@/lib/pos-quantico/pontuacao";
+import { autoridadesP256, cadeiasDe, type Criterio, type Resultado } from "@/lib/pos-quantico/pontuacao";
 import { Contagem } from "./Contagem";
 
 type Estado =
@@ -281,7 +281,7 @@ function Resposta({
    * outro. O mesmo para a cadeia por fechar.
    */
   const estado = (chave: Criterio["chave"]) => criterios.find((c) => c.chave === chave)?.estado;
-  const recusadas = autoridadesP256(medicao.cadeia);
+  const recusadas = cadeiasDe(medicao).flatMap(autoridadesP256);
   const pedidos = [
     estado("certificado") === "invalido" || estado("certificado") === "fraco" ? copy.mensagem.pedidos.certificado : null,
     recusadas.length ? copy.mensagem.pedidos.p256 : null,
@@ -289,7 +289,12 @@ function Resposta({
     estado("chaves") === "sem-tls13" ? copy.mensagem.pedidos.tls13 : null,
     estado("chaves") !== "hibrida" ? copy.mensagem.pedidos.hibrida : null,
     ["antigas-ligadas", "tls12-e-antigas", "so-antigas"].includes(estado("versoes") ?? "") ? copy.mensagem.pedidos.antigas : null,
-    estado("validade") !== "curta" ? copy.mensagem.pedidos.renovacao : null,
+    // Com uma autoridade P-256 na cadeia, renovar mais vezes não chega: diz-se.
+    estado("validade") !== "curta"
+      ? recusadas.length
+        ? copy.mensagem.pedidos.renovacaoComP256
+        : copy.mensagem.pedidos.renovacao
+      : null,
   ].filter((pedido): pedido is string => Boolean(pedido));
   const mensagem = [
     copy.mensagem.abre.replace("{dominio}", medicao.dominio),
@@ -430,23 +435,31 @@ function Resposta({
               <dd className="mt-1.5 text-ink">{dia.format(new Date(medicao.certificado.ate))}</dd>
             </div>
           </dl>
-          <p className="eyebrow mt-8 text-fg-soft">{copy.detalhes.cadeia}</p>
-          <ul className="mt-3 border-t border-line text-sm">
-            {medicao.cadeia.map((certificado, indice) => (
-              <li
-                key={`${certificado.nome}-${indice}`}
-                className="grid gap-x-6 gap-y-1 border-b border-line py-3 sm:grid-cols-[minmax(0,110px)_minmax(0,1fr)_minmax(0,140px)_minmax(0,180px)]"
-              >
-                <span className="text-fg-soft">{copy.detalhes.papeis[certificado.papel]}</span>
-                <span className="break-words font-semibold text-ink">{certificado.nome || "—"}</span>
-                {/* A vermelho, a chave da autoridade que o Chrome recusa. */}
-                <span className={recusadas.includes(certificado) ? "font-semibold text-red-texto" : "text-ink"}>
-                  {certificado.chave}
-                </span>
-                <span className="text-fg-soft">{dia.format(new Date(certificado.ate))}</span>
-              </li>
-            ))}
-          </ul>
+          {/* A cadeia que se mostra lá em cima e, quando o servidor entrega
+              outras a quem se apresenta de outra maneira, essas também. */}
+          {cadeiasDe(medicao).map((cadeia, qual) => (
+            <Fragment key={qual}>
+              <p className={qual ? "mt-8 max-w-[70ch] text-sm text-fg-soft" : "eyebrow mt-8 text-fg-soft"}>
+                {qual ? copy.detalhes.outraCadeia : copy.detalhes.cadeia}
+              </p>
+              <ul className="mt-3 border-t border-line text-sm">
+                {cadeia.map((certificado, indice) => (
+                  <li
+                    key={`${certificado.nome}-${indice}`}
+                    className="grid gap-x-6 gap-y-1 border-b border-line py-3 sm:grid-cols-[minmax(0,110px)_minmax(0,1fr)_minmax(0,140px)_minmax(0,180px)]"
+                  >
+                    <span className="text-fg-soft">{copy.detalhes.papeis[certificado.papel]}</span>
+                    <span className="break-words font-semibold text-ink">{certificado.nome || "—"}</span>
+                    {/* A vermelho, a chave da autoridade que o Chrome recusa. */}
+                    <span className={recusadas.includes(certificado) ? "font-semibold text-red-texto" : "text-ink"}>
+                      {certificado.chave}
+                    </span>
+                    <span className="text-fg-soft">{dia.format(new Date(certificado.ate))}</span>
+                  </li>
+                ))}
+              </ul>
+            </Fragment>
+          ))}
         </details>
 
         {/* A chamada. Um cartão com fio vermelho, como as chamadas das páginas

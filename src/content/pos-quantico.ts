@@ -404,6 +404,13 @@ export const posQuantico = {
           pt: "passar o certificado a renovação automática, de 90 em 90 dias",
           en: "move the certificate to automatic renewal, every 90 days",
         },
+        // O mesmo pedido quando a cadeia tem uma autoridade P-256: renovar
+        // mais vezes na mesma cadeia não tira o site da regra do Chrome, e
+        // não se quer que o alojamento leia uma coisa pela outra.
+        renovacaoComP256: {
+          pt: "passar o certificado a renovação automática, de 90 em 90 dias (isto, sozinho, não resolve a regra do Chrome: a renovação tem de sair já da cadeia nova)",
+          en: "move the certificate to automatic renewal, every 90 days (on its own this does not solve the Chrome rule: renewals have to come from the new chain)",
+        },
       },
     },
 
@@ -413,6 +420,10 @@ export const posQuantico = {
       emissor: { pt: "Emitido por", en: "Issued by" },
       validoAte: { pt: "Válido até", en: "Valid until" },
       cadeia: { pt: "Cadeia de certificados", en: "Certificate chain" },
+      outraCadeia: {
+        pt: "Outra cadeia que este servidor também entrega, conforme quem se liga:",
+        en: "Another chain this server also hands out, depending on who connects:",
+      },
       papeis: {
         site: { pt: "Site", en: "Site" },
         intermedio: { pt: "Intermédio", en: "Intermediate" },
@@ -569,8 +580,15 @@ export const posQuantico = {
     {
       pergunta: { pt: "O que muda a 15 de março de 2027?", en: "What changes on 15 March 2027?" },
       resposta: {
-        pt: "Duas coisas, no mesmo dia. A que pode deitar um site abaixo: o Chrome deixa de aceitar certificados cuja cadeia tenha uma autoridade de certificação, raiz ou intermédia, com chave ECDSA P-256. A chave do próprio site não conta, e a regra apanha também os certificados emitidos antes — quem ainda tiver um nesse dia passa a mostrar um erro de certificado no Chrome. O Chrome anunciou-o em dezembro de 2026, como passo para algoritmos mais fortes a caminho do pós-quântico, e avisou que pode antecipar a data. Na altura eram cerca de um quarto dos certificados em uso, quase todos a caducar antes do dia: a maior parte resolve-se na renovação, desde que a autoridade já tenha mudado de cadeia. A outra: o prazo máximo de um certificado novo desce de 200 para 100 dias. O teste vê as duas — a cadeia em «Certificado e cadeia», o prazo em «Renovação do certificado».",
-        en: "Two things, on the same day. The one that can take a site down: Chrome stops accepting certificates whose chain includes a certificate authority, root or intermediate, with an ECDSA P-256 key. The site's own key does not count, and the rule also catches certificates issued earlier — anyone still using one that day starts showing a certificate error in Chrome. Chrome announced it in December 2026, as a step towards stronger algorithms on the way to post-quantum, and warned it may bring the date forward. At the time that was about a quarter of the certificates in use, nearly all due to expire before the day: most are sorted at renewal, as long as the authority has moved to another chain by then. The other: the maximum lifetime of a new certificate drops from 200 to 100 days. The test looks at both — the chain under “Certificate and chain”, the lifetime under “Certificate renewal”.",
+        pt: "Duas coisas, no mesmo dia. A que pode deitar um site abaixo: o Chrome deixa de aceitar certificados cuja cadeia tenha uma autoridade de certificação, raiz ou intermédia, com chave ECDSA P-256. A chave do próprio site não conta, e a regra apanha também os certificados emitidos antes — quem ainda tiver um nesse dia passa a mostrar um erro de certificado no Chrome. O Chrome anunciou-o em dezembro de 2026, como passo para algoritmos mais fortes a caminho do pós-quântico, e avisou que pode antecipar a data. A Google Trust Services, uma das autoridades com mais certificados nestas condições, avisou por sua vez que revoga as suas intermédias P-256 até esse dia, e pode ser antes. Na altura eram cerca de um quarto dos certificados em uso, quase todos a caducar antes do dia: a maior parte resolve-se na renovação, desde que a autoridade já tenha mudado de cadeia. A outra: o prazo máximo de um certificado novo desce de 200 para 100 dias. O teste vê as duas — a cadeia em «Certificado e cadeia», o prazo em «Renovação do certificado».",
+        en: "Two things, on the same day. The one that can take a site down: Chrome stops accepting certificates whose chain includes a certificate authority, root or intermediate, with an ECDSA P-256 key. The site's own key does not count, and the rule also catches certificates issued earlier — anyone still using one that day starts showing a certificate error in Chrome. Chrome announced it in December 2026, as a step towards stronger algorithms on the way to post-quantum, and warned it may bring the date forward. Google Trust Services, one of the authorities with the most certificates in this position, said in turn that it will revoke its P-256 intermediates on or before that day. At the time that was about a quarter of the certificates in use, nearly all due to expire before the day: most are sorted at renewal, as long as the authority has moved to another chain by then. The other: the maximum lifetime of a new certificate drops from 200 to 100 days. The test looks at both — the chain under “Certificate and chain”, the lifetime under “Certificate renewal”.",
+      },
+    },
+    {
+      pergunta: { pt: "A cadeia é a mesma para toda a gente?", en: "Is the chain the same for everyone?" },
+      resposta: {
+        pt: "Nem sempre. Um servidor pode ter mais de uma cadeia de certificados e escolher qual entrega conforme quem se liga: a um browser atual dá uma, a um programa mais antigo dá outra, mais compatível. Alguns dos maiores sites do mundo fazem-no. Por isso o teste liga-se de três maneiras — como um cliente atual, a pedir só assinaturas ECDSA, que é o que o Chrome prefere, e como um cliente antigo — e avisa se alguma das cadeias que recebe tiver uma autoridade com chave ECDSA P-256. As que forem diferentes aparecem todas em «Ver o que foi lido». Não é o mesmo que abrir o site no Chrome: há servidores que escolhem por região, ou por sinais que de fora não se conseguem imitar.",
+        en: "Not always. A server can hold more than one certificate chain and choose which one to hand out depending on who connects: a current browser gets one, an older program gets another, more compatible one. Some of the largest sites in the world do this. So the test connects in three ways — as a current client, asking for ECDSA signatures only, which is what Chrome prefers, and as an old client — and warns if any chain it receives has an authority with an ECDSA P-256 key. The ones that differ are all listed under “See what was read”. It is not the same as opening the site in Chrome: some servers choose by region, or by signals that cannot be imitated from outside.",
       },
     },
     {
