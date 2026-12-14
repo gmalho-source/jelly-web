@@ -282,6 +282,20 @@ function Resposta({
    */
   const estado = (chave: Criterio["chave"]) => criterios.find((c) => c.chave === chave)?.estado;
   const recusadas = cadeiasDe(medicao).flatMap(autoridadesP256);
+  /*
+   * A autoridade P-256 pode estar só numa das outras cadeias. As frases da
+   * linha do certificado falam «do certificado» e do dia em que caduca, e o
+   * que se mostra como principal é outro: diz-se de qual se está a falar, com
+   * a data dele.
+   */
+  const noutraCadeia =
+    recusadas.length && !autoridadesP256(medicao.cadeia).length
+      ? Math.max(
+          ...(medicao.outrasCadeias ?? [])
+            .filter((cadeia) => autoridadesP256(cadeia).length)
+            .map((cadeia) => Date.parse(cadeia[0]?.ate ?? "") || 0),
+        )
+      : null;
   const pedidos = [
     estado("certificado") === "invalido" || estado("certificado") === "fraco" ? copy.mensagem.pedidos.certificado : null,
     recusadas.length ? copy.mensagem.pedidos.p256 : null,
@@ -375,6 +389,11 @@ function Resposta({
                 <div>
                   <h3 className="editorial text-xl lg:text-2xl">{textos.nome}</h3>
                   <p className="mt-3 max-w-[58ch] text-md text-fg-soft">{deste?.frase}</p>
+                  {criterio.chave === "certificado" && criterio.estado.startsWith("p256-") && noutraCadeia ? (
+                    <p className="mt-3 max-w-[58ch] text-md text-fg-soft">
+                      {copy.p256NoutraCadeia.replace("{data}", dia.format(new Date(noutraCadeia)))}
+                    </p>
+                  ) : null}
                 </div>
                 <dl className="grid content-start gap-4 text-sm">
                   <div>

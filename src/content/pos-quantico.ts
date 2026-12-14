@@ -168,6 +168,12 @@ export const posQuantico = {
         },
       },
     },
+    // Quando a autoridade P-256 não está na cadeia do certificado que se
+    // mostra, mas noutra que o mesmo servidor entrega.
+    p256NoutraCadeia: {
+      pt: "Não é o certificado principal deste teste: é outro que este servidor também entrega, conforme quem se liga, válido até {data}. As duas cadeias estão em «Ver o que foi lido».",
+      en: "This is not the main certificate in this test: it is another one this server also hands out, depending on who connects, valid until {data}. Both chains are under “See what was read”.",
+    },
     criterios: {
       chaves: {
         nome: { pt: "Troca de chaves pós-quântica", en: "Post-quantum key exchange" },

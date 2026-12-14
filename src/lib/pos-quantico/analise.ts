@@ -365,7 +365,9 @@ const ORDEM: Versao[] = ["1.0", "1.1", "1.2", "1.3"];
  * Por onde se vê que duas cadeias são a mesma: as autoridades, uma a uma, e o
  * tipo de chave do certificado do site. O certificado do site em si não entra
  * — um servidor a meio de uma renovação pode entregar o antigo numa ligação e
- * o novo na seguinte, e isso não é ter duas cadeias.
+ * o novo na seguinte, e isso não é ter duas cadeias. Nesse caso fica-se com a
+ * ligação que trouxe o que caduca mais tarde: é o que lá vai estar amanhã, e
+ * é a data dele que decide se a regra do Chrome o apanha.
  */
 const feitio = (cadeia: Certificado[]) =>
   cadeia.map((c, i) => (i === 0 ? c.chave : `${c.nome}|${c.chave}|${c.ate}`)).join(" > ");
@@ -408,15 +410,17 @@ export async function analisa(
    * seja mesmo deste domínio, que um servidor partilhado responde a um pedido
    * que não sabe servir com o certificado de outro site.
    */
-  const visto = moderna?.doDominio ? moderna : principal;
-  const folha = visto.cadeia[0];
-  const feitios = new Set([feitio(visto.cadeia)]);
-  const outrasCadeias: Certificado[][] = [];
-  for (const ligacao of [moderna, soEcdsa, principal]) {
-    if (!ligacao || ligacao === visto || !ligacao.doDominio || feitios.has(feitio(ligacao.cadeia))) continue;
-    feitios.add(feitio(ligacao.cadeia));
-    outrasCadeias.push(ligacao.cadeia);
+  const preferida = moderna?.doDominio ? moderna : principal;
+  const caduca = (ligacao: Ligacao) => Date.parse(ligacao.cadeia[0]?.ate ?? "") || 0;
+  const porFeitio = new Map<string, Ligacao>();
+  for (const ligacao of [preferida, moderna, soEcdsa, principal]) {
+    if (!ligacao || (ligacao !== preferida && !ligacao.doDominio)) continue;
+    const guardada = porFeitio.get(feitio(ligacao.cadeia));
+    if (!guardada || caduca(ligacao) > caduca(guardada)) porFeitio.set(feitio(ligacao.cadeia), ligacao);
   }
+  const visto = porFeitio.get(feitio(preferida.cadeia)) ?? preferida;
+  const folha = visto.cadeia[0];
+  const outrasCadeias = [...porFeitio.values()].filter((ligacao) => ligacao !== visto).map((ligacao) => ligacao.cadeia);
 
   const dias = Math.round((Date.parse(folha.ate) - Date.parse(folha.de)) / 86_400_000);
 
