@@ -109,6 +109,14 @@ const antiga = (versao: string) => versao === "1.0" || versao === "1.1";
 export const autoridadesP256 = (cadeia: Certificado[]) =>
   cadeia.filter((certificado) => certificado.papel !== "site" && certificado.chave === "ECDSA P-256");
 
+/**
+ * Todas as cadeias que o servidor entregou: a que se mostra e as que deu a
+ * quem se apresentou de outra maneira (ver `CARAS`, em `analise.ts`). A regra
+ * do Chrome confere-se em todas — basta uma ter uma autoridade P-256 para
+ * haver visitantes que a recebem.
+ */
+export const cadeiasDe = (medicao: Medicao) => [medicao.cadeia, ...(medicao.outrasCadeias ?? [])];
+
 export function pontua(medicao: Medicao, medidoEm = new Date()): Resultado {
   const { hibrida, troca, tlsMax, tlsMin, certificado } = medicao;
   const tem13 = tlsMax === "1.3";
@@ -164,13 +172,19 @@ export function pontua(medicao: Medicao, medidoEm = new Date()): Resultado {
    *
    * Fica atrás do certificado recusado e da chave fraca, que são problemas de
    * hoje, e à frente da cadeia incompleta, que é um problema menor.
+   *
+   * Olha-se para todas as cadeias que o servidor entregou, e a data que conta
+   * é a do certificado que vem com a cadeia em causa: se houver mais de uma,
+   * a do que caduca mais tarde.
    */
-  const p256 = autoridadesP256(medicao.cadeia);
+  const comP256 = cadeiasDe(medicao).filter((cadeia) => autoridadesP256(cadeia).length);
+  const p256 = [...new Set(comP256.flatMap(autoridadesP256).map((autoridade) => autoridade.nome || "?"))];
+  const ultimoDia = Math.max(...comP256.map((cadeia) => Date.parse(cadeia[0]?.ate ?? certificado.ate)));
   const doP256 = !p256.length
     ? null
     : medidoEm.getTime() >= CHROME_RECUSA_P256
       ? ("p256-bloqueado" as const)
-      : Date.parse(certificado.ate) >= CHROME_RECUSA_P256
+      : ultimoDia >= CHROME_RECUSA_P256
         ? ("p256-apanhado" as const)
         : ("p256-a-renovar" as const);
   const doCertificado: Criterio = {
@@ -192,7 +206,7 @@ export function pontua(medicao: Medicao, medidoEm = new Date()): Resultado {
   // O que se mostra, nesse caso, é a autoridade e não a chave do site: é ela
   // que está em causa, e é o nome dela que o alojamento vai querer ouvir.
   if (doCertificado.estado === doP256) {
-    doCertificado.medido = `${p256.map((autoridade) => autoridade.nome || "?").join(", ")} · ECDSA P-256`;
+    doCertificado.medido = `${p256.join(", ")} · ECDSA P-256`;
   }
 
   /*

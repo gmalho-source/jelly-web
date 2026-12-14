@@ -9,8 +9,12 @@ import { falaVersao, grupoHibrido, type Versao } from "./aperto-de-mao";
  * Uma ligação a sério, feita com o `tls` do Node, dá a versão mais alta que o
  * servidor fala, a cifra e os certificados. O resto pergunta-se à mão (ver
  * `aperto-de-mao.ts`): se aceita a troca de chaves híbrida, e que versões
- * antigas ainda tem ligadas. São quatro ou cinco ligações curtas por site, e é
- * por isso que quem chama isto guarda o resultado um dia.
+ * antigas ainda tem ligadas.
+ *
+ * A ligação a sério faz-se três vezes, com três caras (ver `CARAS`), porque
+ * um servidor pode ter mais de uma cadeia de certificados e escolher qual
+ * entrega conforme quem lhe bate à porta. São seis ou sete ligações curtas por
+ * site, e é por isso que quem chama isto guarda o resultado.
  */
 
 export type ClasseDeChave = "pos-quantica" | "forte" | "fraca";
@@ -53,6 +57,11 @@ export type Medicao = {
     dias: number;
   };
   cadeia: Certificado[];
+  /**
+   * As outras cadeias que o mesmo servidor entregou a quem se apresentou de
+   * outra maneira, quando não são a de cima. Só existe quando há alguma.
+   */
+  outrasCadeias?: Certificado[][];
 };
 
 export type Motivo = "dns" | "privado" | "sem-https";
@@ -212,6 +221,37 @@ function soFaltaACadeia(erro: string | null, folha: tls.DetailedPeerCertificate,
   }
 }
 
+/**
+ * Com que cara se bate à porta.
+ *
+ * Um servidor pode ter mais de uma cadeia e escolher pela cara de quem chega.
+ * Os grandes fazem-no: a um cliente que ainda oferece o TLS 1.0 e as cifras de
+ * há quinze anos entregam a cadeia mais compatível, e a um browser atual
+ * entregam outra, mais curta. Quem medisse só com a primeira cara lia uma
+ * cadeia que nenhum visitante recebe.
+ *
+ * - `tolerante` aceita tudo o que o servidor tiver, do TLS 1.0 para cima. É a
+ *   que diz que versões e que cifra lá estão, e a única que consegue falar com
+ *   um servidor parado no tempo.
+ * - `moderna` é o Node tal como vem, a anunciar HTTP/2 como um browser: TLS
+ *   1.2 ou 1.3, as cifras de hoje. É dela que sai o certificado que se mostra,
+ *   porque é a que mais se parece com quem visita o site.
+ * - `so-ecdsa` é a moderna a dizer que só verifica assinaturas ECDSA. Um
+ *   servidor com um certificado RSA e outro ECDSA não tem como responder com o
+ *   primeiro, e é o ECDSA que o Chrome pede em primeiro lugar. Um servidor só
+ *   com RSA recusa a ligação, e não se perde nada.
+ */
+type Cara = "tolerante" | "moderna" | "so-ecdsa";
+
+const CARAS: Record<Cara, tls.ConnectionOptions> = {
+  tolerante: { minVersion: "TLSv1", ciphers: "DEFAULT:@SECLEVEL=0" },
+  moderna: { ALPNProtocols: ["h2", "http/1.1"] },
+  "so-ecdsa": {
+    ALPNProtocols: ["h2", "http/1.1"],
+    sigalgs: "ecdsa_secp256r1_sha256:ecdsa_secp384r1_sha384:ecdsa_secp521r1_sha512",
+  },
+};
+
 type Ligacao = {
   protocolo: Versao;
   cifra: string;
@@ -219,29 +259,44 @@ type Ligacao = {
   valido: boolean;
   erro: string | null;
   cadeiaIncompleta: boolean;
+  /** O certificado que veio é deste domínio. */
+  doDominio: boolean;
   cadeia: Certificado[];
 };
 
+function eDoDominio(folha: tls.DetailedPeerCertificate, dominio: string): boolean {
+  try {
+    return new X509Certificate(folha.raw).checkHost(dominio) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * A ligação a sério. Não recusa certificados inválidos nem versões antigas: o
- * que se quer é ler o que lá está, incluindo o que está mal, e não desistir à
- * primeira coisa que um browser recusaria.
+ * A ligação a sério. Não recusa certificados inválidos: o que se quer é ler o
+ * que lá está, incluindo o que está mal, e não desistir à primeira coisa que
+ * um browser recusaria.
  */
-function liga(ip: string, dominio: string, porta: number): Promise<Ligacao> {
+function liga(ip: string, dominio: string, porta: number, cara: Cara): Promise<Ligacao> {
   return new Promise((resolve, reject) => {
-    const ligacao = tls.connect({
-      host: ip,
-      port: porta,
-      servername: dominio,
-      rejectUnauthorized: false,
-      minVersion: "TLSv1",
-      ciphers: "DEFAULT:@SECLEVEL=0",
-    });
+    const falhou = () => reject(new FalhaDeAnalise("sem-https"));
+    let ligacao: tls.TLSSocket;
+    try {
+      ligacao = tls.connect({
+        host: ip,
+        port: porta,
+        servername: dominio,
+        rejectUnauthorized: false,
+        ...CARAS[cara],
+      });
+    } catch {
+      return falhou();
+    }
     const falha = () => {
       ligacao.destroy();
-      reject(new FalhaDeAnalise("sem-https"));
+      falhou();
     };
-    ligacao.setTimeout(7000, falha);
+    ligacao.setTimeout(cara === "tolerante" ? 7000 : 5000, falha);
     ligacao.once("error", falha);
     ligacao.once("secureConnect", () => {
       try {
@@ -257,6 +312,7 @@ function liga(ip: string, dominio: string, porta: number): Promise<Ligacao> {
           valido: ligacao.authorized,
           erro,
           cadeiaIncompleta: soFaltaACadeia(erro, folha, dominio),
+          doDominio: eDoDominio(folha, dominio),
           cadeia: cadeiaDe(folha),
         });
         ligacao.end();
@@ -305,6 +361,15 @@ function confirmaHibrida(ip: string, dominio: string, porta: number): Promise<st
 
 const ORDEM: Versao[] = ["1.0", "1.1", "1.2", "1.3"];
 
+/**
+ * Por onde se vê que duas cadeias são a mesma: as autoridades, uma a uma, e o
+ * tipo de chave do certificado do site. O certificado do site em si não entra
+ * — um servidor a meio de uma renovação pode entregar o antigo numa ligação e
+ * o novo na seguinte, e isso não é ter duas cadeias.
+ */
+const feitio = (cadeia: Certificado[]) =>
+  cadeia.map((c, i) => (i === 0 ? c.chave : `${c.nome}|${c.chave}|${c.ate}`)).join(" > ");
+
 export async function analisa(
   dominio: string,
   // Só os testes passam isto: um servidor na própria máquina, numa porta sua.
@@ -313,20 +378,45 @@ export async function analisa(
   const ip = local?.ip ?? (await enderecoDe(dominio));
   const porta = local?.porta ?? 443;
 
-  const principal = await liga(ip, dominio, porta);
-  const folha = principal.cadeia[0];
-  if (!folha) throw new FalhaDeAnalise("sem-https");
+  const principal = await liga(ip, dominio, porta, "tolerante");
+  if (!principal.cadeia[0]) throw new FalhaDeAnalise("sem-https");
 
-  // As versões abaixo da que se negociou, e a troca híbrida — que só existe no
-  // TLS 1.3 —, perguntam-se ao mesmo tempo.
+  // As outras duas caras só fazem sentido num servidor que fale pelo menos o
+  // TLS 1.2. Se uma delas falhar, fica-se com o que as restantes leram.
+  const fala12 = ORDEM.indexOf(principal.protocolo) >= ORDEM.indexOf("1.2");
+  const outra = (cara: Cara): Promise<Ligacao | null> =>
+    fala12 ? liga(ip, dominio, porta, cara).catch(() => null) : Promise.resolve(null);
+
+  // As versões abaixo da que se negociou, a troca híbrida — que só existe no
+  // TLS 1.3 — e as outras caras perguntam-se ao mesmo tempo.
   const abaixo = ORDEM.filter((v) => ORDEM.indexOf(v) < ORDEM.indexOf(principal.protocolo)) as Exclude<Versao, "1.3">[];
-  const [hibrida, ...fala] = await Promise.all([
+  const [hibrida, fala, moderna, soEcdsa] = await Promise.all([
     principal.protocolo === "1.3"
       ? grupoHibrido(ip, dominio, porta).then((grupo) => grupo ?? confirmaHibrida(ip, dominio, porta))
       : Promise.resolve(null),
-    ...abaixo.map((versao) => falaVersao(ip, dominio, versao, porta)),
+    Promise.all(abaixo.map((versao) => falaVersao(ip, dominio, versao, porta))),
+    outra("moderna"),
+    outra("so-ecdsa"),
   ]);
   const tlsMin = abaixo.find((_, i) => fala[i]) ?? principal.protocolo;
+
+  /*
+   * O certificado que se mostra é o que a cara moderna recebeu: é o que quem
+   * visita o site recebe. A tolerante fica de reserva para o servidor que só
+   * fala com ela. As cadeias que as outras caras leram e que não são essa
+   * seguem ao lado, para a pontuação as olhar também — desde que o certificado
+   * seja mesmo deste domínio, que um servidor partilhado responde a um pedido
+   * que não sabe servir com o certificado de outro site.
+   */
+  const visto = moderna?.doDominio ? moderna : principal;
+  const folha = visto.cadeia[0];
+  const feitios = new Set([feitio(visto.cadeia)]);
+  const outrasCadeias: Certificado[][] = [];
+  for (const ligacao of [moderna, soEcdsa, principal]) {
+    if (!ligacao || ligacao === visto || !ligacao.doDominio || feitios.has(feitio(ligacao.cadeia))) continue;
+    feitios.add(feitio(ligacao.cadeia));
+    outrasCadeias.push(ligacao.cadeia);
+  }
 
   const dias = Math.round((Date.parse(folha.ate) - Date.parse(folha.de)) / 86_400_000);
 
@@ -340,9 +430,9 @@ export async function analisa(
     tlsMin,
     cifra: principal.cifra,
     certificado: {
-      valido: principal.valido,
-      erro: principal.erro,
-      cadeiaIncompleta: principal.cadeiaIncompleta,
+      valido: visto.valido,
+      erro: visto.erro,
+      cadeiaIncompleta: visto.cadeiaIncompleta,
       chave: folha.chave,
       classe: folha.classe,
       emissor: folha.emissor,
@@ -350,6 +440,7 @@ export async function analisa(
       ate: folha.ate,
       dias,
     },
-    cadeia: principal.cadeia,
+    cadeia: visto.cadeia,
+    ...(outrasCadeias.length ? { outrasCadeias } : {}),
   };
 }
