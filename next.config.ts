@@ -228,6 +228,18 @@ const nextConfig: NextConfig = {
       },
       {
         /*
+         * O PDF do documento é a exceção: a própria página de assinatura
+         * mostra-o num iframe, e com `DENY` o browser recusava-o — ficava o
+         * quadrado cinzento com o ícone de erro. `SAMEORIGIN` deixa-o abrir
+         * dentro do jelly.pt e continua a fechá-lo a páginas de fora. Vem
+         * depois da regra de cima de propósito: com o mesmo cabeçalho em duas
+         * regras, ganha a última.
+         */
+        source: "/assinar/:token/documento",
+        headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
+      },
+      {
+        /*
          * O painel também nunca vai dentro de outra página. A CSP, com o seu
          * `frame-ancestors`, ainda está só em relatório e deixa o painel de
          * fora; até ela valer, é este cabeçalho que fecha a porta. A
